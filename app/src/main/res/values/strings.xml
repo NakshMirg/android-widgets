@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Loom</string>
+    <string name="nav_widgets">Widgets</string>
+    <string name="nav_themes">Themes</string>
+    <string name="nav_wallpapers">Wallpapers</string>
+    <string name="nav_settings">Settings</string>
+</resources>

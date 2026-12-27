@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="loom_bg">#0F131A</color>
+    <color name="loom_surface">#181E29</color>
+    <color name="loom_surface_elevated">#222A38</color>
+    <color name="loom_accent">#7CC4FA</color>
+    <color name="loom_text_primary">#F4F7FB</color>
+    <color name="loom_text_secondary">#9AA6B8</color>
+    <color name="loom_outline">#2D3748</color>
+</resources>

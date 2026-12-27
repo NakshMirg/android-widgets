@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Loom" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/loom_accent</item>
+        <item name="colorOnPrimary">#0A1929</item>
+        <item name="colorSurface">@color/loom_surface</item>
+        <item name="colorOnSurface">@color/loom_text_primary</item>
+        <item name="android:windowBackground">@color/loom_bg</item>
+        <item name="android:statusBarColor">@color/loom_bg</item>
+        <item name="android:navigationBarColor">@color/loom_surface</item>
+    </style>
+</resources>

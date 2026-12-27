@@ -1,0 +1,336 @@
+package com.nakshmirg.loom.ui
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
+import com.google.android.material.textfield.TextInputEditText
+import com.nakshmirg.loom.R
+import com.nakshmirg.loom.core.ConfigStore
+import com.nakshmirg.loom.core.FontManager
+import com.nakshmirg.loom.core.ResponsiveSizer
+import com.nakshmirg.loom.core.SearchEngine
+import com.nakshmirg.loom.core.WidgetConfig
+import com.nakshmirg.loom.core.WidgetType
+import com.nakshmirg.loom.widgets.WidgetCanvasRenderer
+import com.nakshmirg.loom.widgets.WidgetUpdater
+
+/**
+ * Full-featured live Widget Studio Editor.
+ * Also acts as APPWIDGET_CONFIGURE when a user places a widget directly from the launcher.
+ */
+class WidgetEditorActivity : AppCompatActivity() {
+
+    private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
+    private lateinit var widgetType: WidgetType
+    private lateinit var config: WidgetConfig
+    private lateinit var previewImg: ImageView
+
+    private var previewWidthDp = 250f
+    private var previewHeightDp = 120f
+
+    private val bgSwatches = listOf(
+        0xFF141820.toInt(), 0xFF000000.toInt(), 0xFF1D2636.toInt(),
+        0xFF1E2926.toInt(), 0xFF2B1F24.toInt(), 0xFFF6F1E7.toInt(), 0xFFFFFFFF.toInt()
+    )
+    private val accentSwatches = listOf(
+        0xFF7CC4FA.toInt(), 0xFFF5B971.toInt(), 0xFF8CF2B5.toInt(),
+        0xFFB85C38.toInt(), 0xFFC59BFF.toInt(), 0xFFFF7A90.toInt(), 0xFF3E7B78.toInt()
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_widget_editor)
+
+        setResult(RESULT_CANCELED)
+
+        appWidgetId = intent?.getIntExtra(
+            AppWidgetManager.EXTRA_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID
+        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+
+        val typeId = intent?.getStringExtra(EXTRA_WIDGET_TYPE)
+        widgetType = if (typeId != null) {
+            WidgetType.fromId(typeId)
+        } else {
+            ConfigStore.getAllTrackedWidgets(this).firstOrNull { it.first == appWidgetId }?.second
+                ?: WidgetType.DIGITAL_CLOCK
+        }
+
+        config = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            ConfigStore.getWidgetConfig(this, appWidgetId)
+        } else {
+            ConfigStore.getDraftConfig(this, widgetType)
+        }
+
+        previewWidthDp = widgetType.defaultWidthDp.toFloat()
+        previewHeightDp = widgetType.defaultHeightDp.toFloat()
+
+        findViewById<TextView>(R.id.editor_title).text = widgetType.displayName
+        previewImg = findViewById(R.id.editor_preview_image)
+
+        setupDevicePreviewToggle()
+        setupStyleControls()
+        setupWidgetSpecificOptions()
+
+        findViewById<MaterialButton>(R.id.btn_editor_save).setOnClickListener {
+            saveAndApply()
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                val res = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                setResult(RESULT_OK, res)
+            }
+            Toast.makeText(this, "Saved ${widgetType.displayName}", Toast.LENGTH_SHORT).show()
+            finish()
+        }
+
+        findViewById<MaterialButton>(R.id.btn_editor_pin).setOnClickListener {
+            saveAndApply()
+            val ok = WidgetUpdater.requestPin(this, widgetType)
+            if (!ok) {
+                Toast.makeText(this, "Long-press your home screen to place ${widgetType.displayName}", Toast.LENGTH_LONG).show()
+            }
+        }
+
+        renderPreview()
+    }
+
+    private fun setupDevicePreviewToggle() {
+        val group = findViewById<MaterialButtonToggleGroup>(R.id.editor_device_toggle)
+        group.check(R.id.btn_prev_phone)
+        group.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            when (checkedId) {
+                R.id.btn_prev_phone -> {
+                    previewWidthDp = widgetType.defaultWidthDp.toFloat()
+                    previewHeightDp = widgetType.defaultHeightDp.toFloat()
+                }
+                R.id.btn_prev_tablet_port -> {
+                    previewWidthDp = widgetType.defaultWidthDp * 1.18f
+                    previewHeightDp = widgetType.defaultHeightDp * 1.25f
+                }
+                R.id.btn_prev_tablet_land -> {
+                    previewWidthDp = widgetType.defaultWidthDp * 1.55f
+                    previewHeightDp = widgetType.defaultHeightDp * 0.92f
+                }
+            }
+            renderPreview()
+        }
+    }
+
+    private fun setupStyleControls() {
+        findViewById<Slider>(R.id.slider_alpha).apply {
+            value = config.bgAlpha.toFloat()
+            addOnChangeListener { _, v, _ -> config = config.copy(bgAlpha = v.toInt()); renderPreview() }
+        }
+        findViewById<Slider>(R.id.slider_radius).apply {
+            value = config.cornerRadiusDp.coerceIn(0f, 48f)
+            addOnChangeListener { _, v, _ -> config = config.copy(cornerRadiusDp = v); renderPreview() }
+        }
+        findViewById<Slider>(R.id.slider_border).apply {
+            value = config.borderWidthDp.coerceIn(0f, 4f)
+            addOnChangeListener { _, v, _ -> config = config.copy(borderWidthDp = v); renderPreview() }
+        }
+        findViewById<Slider>(R.id.slider_text_scale).apply {
+            value = config.textScale.coerceIn(0.7f, 1.4f)
+            addOnChangeListener { _, v, _ -> config = config.copy(textScale = v); renderPreview() }
+        }
+
+        val bgRow = findViewById<LinearLayout>(R.id.row_bg_colors)
+        bgSwatches.forEach { color ->
+            bgRow.addView(buildSwatch(color) {
+                val isLight = Color.luminance(color) > 0.55f
+                config = config.copy(
+                    bgColor = color,
+                    textColor = if (isLight) 0xFF1A1D24.toInt() else 0xFFF5F7FA.toInt(),
+                    secondaryTextColor = if (isLight) 0xFF5D6572.toInt() else 0xFFB0BAC9.toInt()
+                )
+                renderPreview()
+            })
+        }
+
+        val accentRow = findViewById<LinearLayout>(R.id.row_accent_colors)
+        accentSwatches.forEach { color ->
+            accentRow.addView(buildSwatch(color) {
+                config = config.copy(accentColor = color)
+                renderPreview()
+            })
+        }
+
+        val fontGroup = findViewById<ChipGroup>(R.id.chip_group_fonts)
+        FontManager.options.forEach { opt ->
+            val chip = Chip(this).apply {
+                text = opt.label
+                isCheckable = true
+                isChecked = opt.id == config.fontId
+                setOnClickListener {
+                    config = config.copy(fontId = opt.id)
+                    renderPreview()
+                }
+            }
+            fontGroup.addView(chip)
+        }
+
+        findViewById<MaterialSwitch>(R.id.switch_frosted).apply {
+            isChecked = config.frostedSheen
+            setOnCheckedChangeListener { _, c -> config = config.copy(frostedSheen = c); renderPreview() }
+        }
+        findViewById<MaterialSwitch>(R.id.switch_grain).apply {
+            isChecked = config.grainEnabled
+            setOnCheckedChangeListener { _, c -> config = config.copy(grainEnabled = c); renderPreview() }
+        }
+        findViewById<MaterialSwitch>(R.id.switch_dynamic_colors).apply {
+            isChecked = config.useDynamicColors
+            setOnCheckedChangeListener { _, c -> config = config.copy(useDynamicColors = c); renderPreview() }
+        }
+    }
+
+    private fun setupWidgetSpecificOptions() {
+        val box = findViewById<LinearLayout>(R.id.widget_specific_options)
+        box.removeAllViews()
+
+        when (widgetType) {
+            WidgetType.DIGITAL_CLOCK -> {
+                box.addView(makeSwitch("24-hour format", config.use24Hour) { config = config.copy(use24Hour = it); renderPreview() })
+                box.addView(makeSwitch("Show date below time", config.showDate) { config = config.copy(showDate = it); renderPreview() })
+                box.addView(makeSwitch("Show seconds", config.showSeconds) { config = config.copy(showSeconds = it); renderPreview() })
+            }
+            WidgetType.ANALOG_CLOCK -> {
+                box.addView(makeSwitch("Show accent second hand", config.showSeconds) { config = config.copy(showSeconds = it); renderPreview() })
+            }
+            WidgetType.CALENDAR_MONTH -> {
+                box.addView(makeSwitch("Start week on Monday", config.weekStartsMonday) { config = config.copy(weekStartsMonday = it); renderPreview() })
+            }
+            WidgetType.SEARCH_BAR -> {
+                val engineLabel = TextView(this).apply {
+                    text = "Search Engine"
+                    setTextColor(getColor(R.color.loom_text_primary))
+                    textSize = 13f
+                }
+                box.addView(engineLabel)
+                val chips = ChipGroup(this).apply { isSingleSelection = true }
+                SearchEngine.entries.forEach { eng ->
+                    chips.addView(Chip(this).apply {
+                        text = eng.label
+                        isCheckable = true
+                        isChecked = config.searchEngine == eng.id
+                        setOnClickListener { config = config.copy(searchEngine = eng.id); renderPreview() }
+                    })
+                }
+                box.addView(chips)
+                box.addView(makeSwitch("Show Voice Search button", config.searchShowVoice) { config = config.copy(searchShowVoice = it); renderPreview() })
+                box.addView(makeSwitch("Show Google Lens button", config.searchShowLens) { config = config.copy(searchShowLens = it); renderPreview() })
+                box.addView(makeSwitch("Show Google AI Mode button", config.searchShowAiMode) { config = config.copy(searchShowAiMode = it); renderPreview() })
+                box.addView(makeSwitch("Show Gemini button", config.searchShowGemini) { config = config.copy(searchShowGemini = it); renderPreview() })
+            }
+            WidgetType.BATTERY -> {
+                box.addView(makeSwitch("Show RAM usage", config.showRamInBattery) { config = config.copy(showRamInBattery = it); renderPreview() })
+            }
+            WidgetType.NOTE_QUOTE -> {
+                box.addView(makeSwitch("Use custom note (off = daily quote)", config.noteMode == "note") {
+                    config = config.copy(noteMode = if (it) "note" else "quote")
+                    renderPreview()
+                })
+                val input = TextInputEditText(this).apply {
+                    hint = "Enter your pinned note"
+                    setText(config.noteText)
+                    setTextColor(getColor(R.color.loom_text_primary))
+                }
+                input.setOnFocusChangeListener { _, hasFocus ->
+                    if (!hasFocus) { config = config.copy(noteText = input.text?.toString().orEmpty()); renderPreview() }
+                }
+                box.addView(input)
+            }
+            WidgetType.HABIT -> {
+                val input = TextInputEditText(this).apply {
+                    hint = "Habit title"
+                    setText(config.habitTitle)
+                    setTextColor(getColor(R.color.loom_text_primary))
+                }
+                input.setOnFocusChangeListener { _, hasFocus ->
+                    if (!hasFocus) { config = config.copy(habitTitle = input.text?.toString().orEmpty()); renderPreview() }
+                }
+                box.addView(input)
+            }
+            WidgetType.WEATHER -> {
+                box.addView(makeSwitch("Use Celsius (°C)", config.weatherUseCelsius) { config = config.copy(weatherUseCelsius = it); renderPreview() })
+                box.addView(makeSwitch("Show Sunrise / Sunset Arc", config.weatherShowSunArc) { config = config.copy(weatherShowSunArc = it); renderPreview() })
+            }
+            else -> Unit
+        }
+    }
+
+    private fun makeSwitch(label: String, checked: Boolean, onToggle: (Boolean) -> Unit): MaterialSwitch =
+        MaterialSwitch(this).apply {
+            text = label
+            isChecked = checked
+            setTextColor(getColor(R.color.loom_text_primary))
+            setOnCheckedChangeListener { _, isChecked -> onToggle(isChecked) }
+        }
+
+    private fun buildSwatch(color: Int, onClick: () -> Unit): View {
+        val dp = resources.displayMetrics.density
+        val size = (34f * dp).toInt()
+        return View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+                setStroke((1.5f * dp).toInt(), 0x55FFFFFF)
+            }
+            layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                marginEnd = (10f * dp).toInt()
+            }
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun renderPreview() {
+        val density = resources.displayMetrics.density
+        val size = ResponsiveSizer.computeSafePixels(previewWidthDp, previewHeightDp, density, maxLongSidePx = 760)
+        previewImg.setImageBitmap(
+            WidgetCanvasRenderer.render(
+                context = this,
+                type = widgetType,
+                rawConfig = config,
+                widthPx = size.widthPx,
+                heightPx = size.heightPx,
+                dpScale = size.scale,
+                weatherSnapshot = ConfigStore.getCachedWeather(this),
+                isPreview = true
+            )
+        )
+    }
+
+    private fun saveAndApply() {
+        ConfigStore.setDraftConfig(this, widgetType, config)
+        if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            ConfigStore.setWidgetConfig(this, appWidgetId, widgetType, config)
+        }
+        WidgetUpdater.refreshType(this, widgetType)
+    }
+
+    companion object {
+        const val EXTRA_WIDGET_TYPE = "extra_widget_type"
+
+        fun createIntent(context: Context, type: WidgetType, appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID): Intent =
+            Intent(context, WidgetEditorActivity::class.java).apply {
+                putExtra(EXTRA_WIDGET_TYPE, type.id)
+                if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                }
+            }
+    }
+}
