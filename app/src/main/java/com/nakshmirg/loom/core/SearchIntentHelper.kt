@@ -45,12 +45,31 @@ object SearchIntentHelper {
     }
 
     fun createVoiceIntent(context: Context): Intent {
-        val voice = Intent(RecognizerIntent.ACTION_WEB_SEARCH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pm = context.packageManager
+        val candidates = listOf(
+            Intent(Intent.ACTION_VOICE_COMMAND).apply {
+                setPackage("com.google.android.googlequicksearchbox")
+            },
+            Intent(RecognizerIntent.ACTION_VOICE_SEARCH_HANDS_FREE).apply {
+                setPackage("com.google.android.googlequicksearchbox")
+            },
+            Intent(RecognizerIntent.ACTION_WEB_SEARCH).apply {
+                setPackage("com.google.android.googlequicksearchbox")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+            },
+            Intent(Intent.ACTION_VOICE_COMMAND),
+            Intent(RecognizerIntent.ACTION_WEB_SEARCH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+            },
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+            }
+        )
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (intent.resolveActivity(pm) != null) return intent
         }
-        if (voice.resolveActivity(context.packageManager) != null) return voice
-        return Intent(RecognizerIntent.ACTION_VOICE_SEARCH_HANDS_FREE).apply {
+        return Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/")).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }

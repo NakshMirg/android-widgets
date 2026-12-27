@@ -61,7 +61,7 @@ enum class WidgetType(
         displayName = "Smart Search Bar",
         category = WidgetCategory.SEARCH_AI,
         description = "Configurable engine with Voice, Lens, Google AI Mode & Gemini buttons.",
-        defaultWidthDp = 310, defaultHeightDp = 64, minCellsW = 4, minCellsH = 1
+        defaultWidthDp = 310, defaultHeightDp = 48, minCellsW = 4, minCellsH = 1
     ),
     AI_HUB(
         id = "ai_hub",

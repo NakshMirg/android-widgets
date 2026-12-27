@@ -106,7 +106,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Loom v1.2.0 · 22 widget types, 38 styles, 16 widget themes &amp; 10 app themes."
+            android:text="Loom v1.2.1 · 22 widget types, 38 styles, 16 widget themes &amp; 10 app themes."
             android:textColor="?attr/loomTextSecondary"
             android:textSize="12sp" />
     </LinearLayout>

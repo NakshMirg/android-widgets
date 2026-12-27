@@ -214,13 +214,17 @@ abstract class BaseLoomWidgetProvider : AppWidgetProvider() {
         config: com.nakshmirg.loom.core.WidgetConfig,
         size: ResponsiveSizer.PixelSize
     ): RemoteViews {
+        val density = context.resources.displayMetrics.density
+        val pillHeightPx = (48f * density).toInt().coerceAtLeast(64)
+        val widthDp = (size.widthPx / size.scale).coerceAtLeast(180f)
+        val pillSize = ResponsiveSizer.computeSafePixels(widthDp, 48f, density, maxLongSidePx = 720)
         val bgBmp = WidgetCanvasRenderer.render(
             context = context,
             type = WidgetType.SEARCH_BAR,
             rawConfig = config,
-            widthPx = size.widthPx,
-            heightPx = size.heightPx,
-            dpScale = size.scale,
+            widthPx = pillSize.widthPx,
+            heightPx = pillSize.heightPx.coerceAtMost(pillHeightPx),
+            dpScale = pillSize.scale,
             isPreview = false
         )
         val rv = RemoteViews(context.packageName, R.layout.widget_search_bar)
