@@ -17,7 +17,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        WeatherJobService.schedule(this)
+        if (com.nakshmirg.loom.core.ConfigStore.getWeatherLocation(this) != null) {
+            WeatherJobService.schedule(this)
+        }
 
         if (savedInstanceState == null) {
             showFragment(WidgetsFragment())

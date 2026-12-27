@@ -106,7 +106,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Loom v1.1.1 · 22 widget types, 38 styles &amp; 16 themes. Lightweight native Kotlin &amp; RemoteViews studio."
+            android:text="Loom v1.1.2 · 22 widget types, 38 styles &amp; 16 themes. Lightweight native Kotlin &amp; RemoteViews studio."
             android:textColor="@color/loom_text_secondary"
             android:textSize="12sp" />
     </LinearLayout>

@@ -225,6 +225,14 @@ abstract class BaseLoomWidgetProvider : AppWidgetProvider() {
         )
         val rv = RemoteViews(context.packageName, R.layout.widget_search_bar)
         rv.setImageViewBitmap(R.id.search_bg_image, bgBmp)
+        val logoRes = when (SearchEngine.fromId(config.searchEngine)) {
+            SearchEngine.GOOGLE -> R.drawable.ic_logo_google
+            SearchEngine.DUCKDUCKGO -> R.drawable.ic_logo_duckduckgo
+            SearchEngine.BRAVE -> R.drawable.ic_logo_brave
+            SearchEngine.PERPLEXITY -> R.drawable.ic_logo_perplexity
+        }
+        rv.setImageViewResource(R.id.search_engine_logo, logoRes)
+        rv.setInt(R.id.search_engine_logo, "setColorFilter", config.accentColor)
         rv.setTextViewText(R.id.search_placeholder_text, config.searchPlaceholder.ifBlank { "Search…" })
         rv.setTextColor(R.id.search_placeholder_text, config.secondaryTextColor)
 

@@ -90,8 +90,20 @@ class MediaListenerService : NotificationListenerService() {
             val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
                 ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
                 ?: ""
-            val art = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            val rawArt = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                 ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            val art = rawArt?.let { src ->
+                val max = 160
+                if (src.width > max || src.height > max) {
+                    val ratio = minOf(max.toFloat() / src.width, max.toFloat() / src.height)
+                    Bitmap.createScaledBitmap(
+                        src,
+                        (src.width * ratio).toInt().coerceAtLeast(1),
+                        (src.height * ratio).toInt().coerceAtLeast(1),
+                        true
+                    )
+                } else src
+            }
             val playing = ctrl.playbackState?.state == PlaybackState.STATE_PLAYING
             latestSnapshot = MediaSnapshot(
                 title = title,

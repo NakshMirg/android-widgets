@@ -124,7 +124,7 @@ class WidgetsFragment : Fragment() {
                 variant.type.defaultWidthDp.toFloat(),
                 variant.type.defaultHeightDp.toFloat(),
                 density,
-                maxLongSidePx = 620
+                maxLongSidePx = 420
             )
             holder.preview.setImageBitmap(
                 WidgetCanvasRenderer.render(

@@ -23,7 +23,7 @@ object ResponsiveSizer {
         widthDp: Float,
         heightDp: Float,
         density: Float,
-        maxLongSidePx: Int = 960
+        maxLongSidePx: Int = 640
     ): PixelSize {
         val safeW = widthDp.coerceIn(60f, 1200f)
         val safeH = heightDp.coerceIn(40f, 1200f)
@@ -89,7 +89,7 @@ object ResponsiveSizer {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val map = LinkedHashMap<SizeF, RemoteViews>()
             map[SizeF(portraitW, portraitH)] = render(portraitW, portraitH)
-            if (kotlin.math.abs(landW - portraitW) > 12f || kotlin.math.abs(landH - portraitH) > 12f) {
+            if (kotlin.math.abs(landW - portraitW) > 28f || kotlin.math.abs(landH - portraitH) > 28f) {
                 map[SizeF(landW, landH)] = render(landW, landH)
             }
             RemoteViews(map)

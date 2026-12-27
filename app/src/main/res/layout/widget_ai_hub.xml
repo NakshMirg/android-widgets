@@ -48,7 +48,7 @@
             android:contentDescription="Perplexity"
             android:padding="8dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_search" />
+            android:src="@drawable/ic_logo_perplexity" />
 
         <ImageButton
             android:id="@+id/btn_hub_voice"

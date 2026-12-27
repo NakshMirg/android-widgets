@@ -13,6 +13,8 @@ import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.core.content.ContextCompat
+import com.nakshmirg.loom.R
 import com.nakshmirg.loom.core.CanvasSurfaceRenderer
 import com.nakshmirg.loom.core.FontManager
 import com.nakshmirg.loom.core.HabitState
@@ -165,25 +167,46 @@ object WidgetCanvasRenderer {
         val hr = if (config.use24Hour) String.format(Locale.US, "%02d", cal.get(Calendar.HOUR_OF_DAY))
         else String.format(Locale.US, "%02d", cal.get(Calendar.HOUR).let { if (it == 0) 12 else it })
         val mn = String.format(Locale.US, "%02d", cal.get(Calendar.MINUTE))
+
+        val datePaint = if (config.showDate) {
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = config.secondaryTextColor
+                textAlign = Paint.Align.CENTER
+                textSize = (min(inner.height() * 0.13f, 11f * dp) * config.textScale).coerceIn(7.5f * dp, 14f * dp)
+                typeface = FontManager.get(context, config.fontId, bold = false)
+            }
+        } else null
+
+        val dateReserve = if (datePaint != null) (datePaint.textSize * 1.45f + 4f * dp) else 0f
+        val availH = (inner.height() - dateReserve).coerceAtLeast(24f)
+        val lineGap = (availH * 0.08f).coerceAtLeast(2f * dp)
+
+        // Cap height of digits is ~0.73 * textSize; fit 2 stacked digit lines + gap strictly in availH
+        val maxByHeight = (availH - lineGap) / (2f * 0.78f)
+        val maxByWidth = inner.width() * 0.50f
+        val digitSize = (min(maxByHeight, maxByWidth) * config.textScale.coerceIn(0.75f, 1.15f))
+            .coerceAtMost(maxByHeight)
+            .coerceAtLeast(12f * dp)
+
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = FontManager.get(context, config.fontId, bold = true)
             textAlign = Paint.Align.CENTER
-            textSize = min(inner.height() * 0.44f, inner.width() * 0.36f) * config.textScale
+            textSize = digitSize
         }
+        val capH = digitSize * 0.72f
+        val totalBlockH = capH * 2f + lineGap
+        val topY = inner.top + (availH - totalBlockH) * 0.5f
         val cx = inner.centerX()
+
         p.color = config.textColor
-        canvas.drawText(hr, cx, inner.centerY() - 2f * dp, p)
+        canvas.drawText(hr, cx, topY + capH, p)
         p.color = config.accentColor
-        canvas.drawText(mn, cx, inner.centerY() + p.textSize * 0.90f, p)
-        if (config.showDate) {
+        canvas.drawText(mn, cx, topY + capH * 2f + lineGap, p)
+
+        if (datePaint != null) {
             val dateStr = SimpleDateFormat("EEE · MMM d", Locale.getDefault()).format(cal.time)
-            val dpPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = config.secondaryTextColor
-                textAlign = Paint.Align.CENTER
-                textSize = (10.5f * dp * config.textScale).coerceAtLeast(8f * dp)
-                typeface = FontManager.get(context, config.fontId, bold = false)
-            }
-            canvas.drawText(dateStr.uppercase(Locale.getDefault()), cx, inner.bottom - 2f * dp, dpPaint)
+            val fm = datePaint.fontMetrics
+            canvas.drawText(dateStr.uppercase(Locale.getDefault()), cx, inner.bottom - fm.descent, datePaint)
         }
     }
 
@@ -415,52 +438,76 @@ object WidgetCanvasRenderer {
         }
     }
 
+    private fun drawVectorIcon(context: Context, canvas: Canvas, resId: Int, cx: Float, cy: Float, sizePx: Float, tintColor: Int) {
+        val drawable = ContextCompat.getDrawable(context, resId)?.mutate() ?: return
+        val half = (sizePx * 0.5f).toInt().coerceAtLeast(1)
+        drawable.setBounds((cx - half).toInt(), (cy - half).toInt(), (cx + half).toInt(), (cy + half).toInt())
+        drawable.setTint(tintColor)
+        drawable.draw(canvas)
+    }
+
     private fun drawSearchBarPreview(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
         val engine = SearchEngine.fromId(config.searchEngine)
-        val textP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = FontManager.get(context, config.fontId, bold = false); textSize = (min(inner.height() * 0.42f, 14f * dp) * config.textScale).coerceAtLeast(10f * dp) }
-        val dotR = min(inner.height() * 0.36f, 11f * dp)
+        val textP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.secondaryTextColor
+            typeface = FontManager.get(context, config.fontId, bold = false)
+            textSize = (min(inner.height() * 0.42f, 14f * dp) * config.textScale).coerceAtLeast(10f * dp)
+        }
+        val logoSize = min(inner.height() * 0.58f, 20f * dp)
         val cy = inner.centerY()
-        canvas.drawCircle(inner.left + dotR, cy, dotR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor })
-        val gP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (Color.luminance(config.accentColor) > 0.55f) Color.BLACK else Color.WHITE
-            typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.CENTER; textSize = dotR * 1.25f
+        val logoRes = when (engine) {
+            SearchEngine.GOOGLE -> R.drawable.ic_logo_google
+            SearchEngine.DUCKDUCKGO -> R.drawable.ic_logo_duckduckgo
+            SearchEngine.BRAVE -> R.drawable.ic_logo_brave
+            SearchEngine.PERPLEXITY -> R.drawable.ic_logo_perplexity
         }
-        val fm = gP.fontMetrics
-        canvas.drawText(engine.label.first().toString(), inner.left + dotR, cy - (fm.ascent + fm.descent) * 0.5f, gP)
-        val active = buildList {
-            if (config.searchShowVoice) add("MIC")
-            if (config.searchShowLens) add("LENS")
-            if (config.searchShowAiMode) add("AI")
-            if (config.searchShowGemini) add("✦")
+        drawVectorIcon(context, canvas, logoRes, inner.left + logoSize * 0.5f, cy, logoSize, config.accentColor)
+
+        val activeIcons = buildList {
+            if (config.searchShowVoice) add(R.drawable.ic_mic to config.textColor)
+            if (config.searchShowLens) add(R.drawable.ic_lens to config.textColor)
+            if (config.searchShowAiMode) add(R.drawable.ic_ai_mode to config.accentColor)
+            if (config.searchShowGemini) add(R.drawable.ic_gemini to config.accentColor)
         }
-        val pillW = 28f * dp; val gap = 6f * dp
-        val placeholder = ellipsize(config.searchPlaceholder.ifBlank { "Search ${engine.label}…" }, textP, inner.width() - dotR * 2 - 16f * dp - active.size * (pillW + gap))
+        val pillSize = min(inner.height() * 0.72f, 26f * dp)
+        val gap = 6f * dp
+        val iconSize = pillSize * 0.62f
+        val reserve = activeIcons.size * (pillSize + gap)
+        val placeholder = ellipsize(
+            config.searchPlaceholder.ifBlank { "Search ${engine.label}…" },
+            textP,
+            (inner.width() - logoSize - 12f * dp - reserve).coerceAtLeast(40f)
+        )
         val pfm = textP.fontMetrics
-        canvas.drawText(placeholder, inner.left + dotR * 2 + 10f * dp, cy - (pfm.ascent + pfm.descent) * 0.5f, textP)
-        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.textColor, 26) }
-        val pillTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.CENTER; textSize = 8.5f * dp }
+        canvas.drawText(placeholder, inner.left + logoSize + 10f * dp, cy - (pfm.ascent + pfm.descent) * 0.5f, textP)
+
+        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.textColor, 24) }
         var rx = inner.right
-        active.asReversed().forEach { lbl ->
-            val rect = RectF(rx - pillW, cy - 12f * dp, rx, cy + 12f * dp)
-            canvas.drawRoundRect(rect, 12f * dp, 12f * dp, pillBg)
-            val lfm = pillTxt.fontMetrics
-            canvas.drawText(lbl, rect.centerX(), rect.centerY() - (lfm.ascent + lfm.descent) * 0.5f, pillTxt)
-            rx -= (pillW + gap)
+        activeIcons.asReversed().forEach { (resId, tint) ->
+            val icx = rx - pillSize * 0.5f
+            canvas.drawCircle(icx, cy, pillSize * 0.5f, pillBg)
+            drawVectorIcon(context, canvas, resId, icx, cy, iconSize, tint)
+            rx -= (pillSize + gap)
         }
     }
 
     private fun drawAiHubPreview(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
-        val items = listOf("✦ Gemini", "AI Mode", "Perplexity", "Voice")
-        val gap = 8f * dp
+        val items = listOf(
+            R.drawable.ic_gemini to config.accentColor,
+            R.drawable.ic_ai_mode to config.accentColor,
+            R.drawable.ic_logo_perplexity to config.textColor,
+            R.drawable.ic_mic to config.textColor
+        )
+        val gap = 10f * dp
         val w = (inner.width() - gap * (items.size - 1)) / items.size
-        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.accentColor, 42) }
-        val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.CENTER; textSize = 9.5f * dp }
-        items.forEachIndexed { i, lbl ->
+        val h = min(inner.height() * 0.76f, 44f * dp)
+        val iconSize = min(w * 0.48f, h * 0.54f)
+        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.accentColor, 34) }
+        items.forEachIndexed { i, (resId, tint) ->
             val left = inner.left + i * (w + gap)
-            val r = RectF(left, inner.centerY() - 18f * dp, left + w, inner.centerY() + 18f * dp)
-            canvas.drawRoundRect(r, 12f * dp, 12f * dp, pillBg)
-            val fm = txtP.fontMetrics
-            canvas.drawText(lbl, r.centerX(), r.centerY() - (fm.ascent + fm.descent) * 0.5f, txtP)
+            val r = RectF(left, inner.centerY() - h * 0.5f, left + w, inner.centerY() + h * 0.5f)
+            canvas.drawRoundRect(r, 14f * dp, 14f * dp, pillBg)
+            drawVectorIcon(context, canvas, resId, r.centerX(), r.centerY(), iconSize, tint)
         }
     }
 
@@ -686,18 +733,20 @@ object WidgetCanvasRenderer {
         val imgRect = RectF(inner.left, inner.top, inner.right, inner.bottom - bottomPad)
         val clip = Path().apply { addRoundRect(imgRect, 12f * dp, 12f * dp, Path.Direction.CW) }
         val loaded: Bitmap? = if (config.photoUriString.isNotBlank()) {
-            runCatching {
-                context.contentResolver.openInputStream(Uri.parse(config.photoUriString))?.use { BitmapFactory.decodeStream(it) }
-            }.getOrNull()
+            decodeSampledBitmap(context, Uri.parse(config.photoUriString), imgRect.width().toInt().coerceAtLeast(120), imgRect.height().toInt().coerceAtLeast(120))
         } else null
         canvas.save()
         canvas.clipPath(clip)
-        if (loaded != null) {
-            canvas.drawBitmap(loaded, null, imgRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        } else {
-            canvas.drawRect(imgRect, Paint().apply { color = CanvasSurfaceRenderer.withAlpha(config.accentColor, 48) })
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; textAlign = Paint.Align.CENTER; textSize = 12f * dp; typeface = FontManager.get(context, config.fontId, bold = true) }
-            canvas.drawText(if (isPreview) "Tap to pick photo" else "Open Loom to set photo", imgRect.centerX(), imgRect.centerY(), p)
+        try {
+            if (loaded != null) {
+                canvas.drawBitmap(loaded, null, imgRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            } else {
+                canvas.drawRect(imgRect, Paint().apply { color = CanvasSurfaceRenderer.withAlpha(config.accentColor, 48) })
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; textAlign = Paint.Align.CENTER; textSize = 12f * dp; typeface = FontManager.get(context, config.fontId, bold = true) }
+                canvas.drawText(if (isPreview) "Tap to pick photo" else "Open Loom to set photo", imgRect.centerX(), imgRect.centerY(), p)
+            }
+        } finally {
+            loaded?.recycle()
         }
         canvas.restore()
         if (isPolaroid) {
@@ -778,4 +827,18 @@ object WidgetCanvasRenderer {
         while (end > 1 && paint.measureText(text.substring(0, end) + "…") > maxWidth) end--
         return text.substring(0, end.coerceAtLeast(1)) + "…"
     }
+
+    private fun decodeSampledBitmap(context: Context, uri: Uri, reqW: Int, reqH: Int): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (bounds.outHeight / (sample * 2) >= reqH && bounds.outWidth / (sample * 2) >= reqW) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+    }.getOrNull()
 }

@@ -69,13 +69,14 @@ object CanvasSurfaceRenderer {
                 color = Color.argb(11, 255, 255, 255)
             }
             val rng = Random(1337)
-            val count = ((widthPx * heightPx) / 280).coerceIn(80, 1200)
-            val dotSize = maxOf(1f, dpScale * 0.7f)
+            val count = ((widthPx * heightPx) / 600).coerceIn(60, 450)
+            val pts = FloatArray(count * 2)
             for (i in 0 until count) {
-                val gx = rng.nextFloat() * widthPx
-                val gy = rng.nextFloat() * heightPx
-                canvas.drawRect(gx, gy, gx + dotSize, gy + dotSize, grainPaint)
+                pts[i * 2] = rng.nextFloat() * widthPx
+                pts[i * 2 + 1] = rng.nextFloat() * heightPx
             }
+            grainPaint.strokeWidth = maxOf(1f, dpScale * 0.7f)
+            canvas.drawPoints(pts, grainPaint)
             canvas.restore()
         }
 
