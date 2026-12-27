@@ -59,47 +59,51 @@
             </intent-filter>
         </service>
 
-        <!-- 12 Modular Loom AppWidgetProviders -->
+        <!-- 22 Modular Loom AppWidgetProviders -->
         <receiver android:name=".widgets.DigitalClockWidgetProvider" android:exported="true" android:label="Loom · Digital Clock">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_digital_clock" />
         </receiver>
-
         <receiver android:name=".widgets.AnalogClockWidgetProvider" android:exported="true" android:label="Loom · Analog Clock">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_analog_clock" />
         </receiver>
-
+        <receiver android:name=".widgets.WorldClockWidgetProvider" android:exported="true" android:label="Loom · World Clock">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_world_clock" />
+        </receiver>
         <receiver android:name=".widgets.CalendarMonthWidgetProvider" android:exported="true" android:label="Loom · Calendar Month">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_calendar_month" />
         </receiver>
-
         <receiver android:name=".widgets.CalendarAgendaWidgetProvider" android:exported="true" android:label="Loom · Calendar Agenda">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_calendar_agenda" />
         </receiver>
-
         <receiver android:name=".widgets.SearchBarWidgetProvider" android:exported="true" android:label="Loom · Smart Search Bar">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_search_bar" />
         </receiver>
-
+        <receiver android:name=".widgets.AiHubWidgetProvider" android:exported="true" android:label="Loom · AI Prompt Hub">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_ai_hub" />
+        </receiver>
         <receiver android:name=".widgets.BatteryWidgetProvider" android:exported="true" android:label="Loom · Battery Ring">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_battery" />
         </receiver>
-
+        <receiver android:name=".widgets.StorageInfoWidgetProvider" android:exported="true" android:label="Loom · Storage &amp; Info">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_storage_info" />
+        </receiver>
         <receiver android:name=".widgets.QuickDockWidgetProvider" android:exported="true" android:label="Loom · Quick App Dock">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_quick_dock" />
         </receiver>
-
-        <receiver android:name=".widgets.NoteQuoteWidgetProvider" android:exported="true" android:label="Loom · Note &amp; Quote">
+        <receiver android:name=".widgets.QuickContactWidgetProvider" android:exported="true" android:label="Loom · Quick Action">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_note_quote" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_quick_contact" />
         </receiver>
-
         <receiver android:name=".widgets.HabitWidgetProvider" android:exported="true" android:label="Loom · Habit &amp; Streak">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -107,12 +111,47 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_habit" />
         </receiver>
-
+        <receiver android:name=".widgets.PomodoroWidgetProvider" android:exported="true" android:label="Loom · Focus Pomodoro">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.nakshmirg.loom.ACTION_POMO_TOGGLE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_pomodoro" />
+        </receiver>
+        <receiver android:name=".widgets.ChecklistWidgetProvider" android:exported="true" android:label="Loom · Mini Checklist">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.nakshmirg.loom.ACTION_CHECKLIST_CYCLE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_checklist" />
+        </receiver>
         <receiver android:name=".widgets.CountdownWidgetProvider" android:exported="true" android:label="Loom · Countdown">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_countdown" />
         </receiver>
-
+        <receiver android:name=".widgets.YearProgressWidgetProvider" android:exported="true" android:label="Loom · Year Progress">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_year_progress" />
+        </receiver>
+        <receiver android:name=".widgets.NoteQuoteWidgetProvider" android:exported="true" android:label="Loom · Note &amp; Quote">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_note_quote" />
+        </receiver>
+        <receiver android:name=".widgets.HydrationWidgetProvider" android:exported="true" android:label="Loom · Hydration Tracker">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.nakshmirg.loom.ACTION_HYDRATION_ADD" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_hydration" />
+        </receiver>
+        <receiver android:name=".widgets.PhotoFrameWidgetProvider" android:exported="true" android:label="Loom · Photo Frame">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_photo_frame" />
+        </receiver>
+        <receiver android:name=".widgets.MoonPhaseWidgetProvider" android:exported="true" android:label="Loom · Moon &amp; Golden Hour">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_moon_phase" />
+        </receiver>
         <receiver android:name=".widgets.MediaWidgetProvider" android:exported="true" android:label="Loom · Media Control">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -122,11 +161,9 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_media" />
         </receiver>
-
         <receiver android:name=".widgets.WeatherWidgetProvider" android:exported="true" android:label="Loom · Weather &amp; Sun Arc">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info_weather" />
         </receiver>
-
     </application>
 </manifest>

@@ -15,6 +15,9 @@ object ConfigStore {
     private const val KEY_WIDGET_TYPE_PREFIX = "widget_type_"
     private const val KEY_DRAFT_PREFIX = "draft_cfg_"
     private const val KEY_HABIT_PREFIX = "habit_state_"
+    private const val KEY_POMO_PREFIX = "pomo_state_"
+    private const val KEY_HYDRATION_PREFIX = "hydration_state_"
+    private const val KEY_FEEDBACK_HISTORY = "feedback_history"
     private const val KEY_WEATHER_CACHE = "weather_cache"
     private const val KEY_WEATHER_CITY = "weather_city"
     private const val KEY_WEATHER_LAT = "weather_lat"
@@ -55,6 +58,8 @@ object ConfigStore {
             .remove("$KEY_WIDGET_PREFIX$appWidgetId")
             .remove("$KEY_WIDGET_TYPE_PREFIX$appWidgetId")
             .remove("$KEY_HABIT_PREFIX$appWidgetId")
+            .remove("$KEY_POMO_PREFIX$appWidgetId")
+            .remove("$KEY_HYDRATION_PREFIX$appWidgetId")
             .apply()
     }
 
@@ -124,6 +129,35 @@ object ConfigStore {
 
     fun setHabitState(context: Context, appWidgetId: Int, state: HabitState) {
         prefs(context).edit().putString("$KEY_HABIT_PREFIX$appWidgetId", state.toJson().toString()).apply()
+    }
+
+    fun getPomodoroState(context: Context, appWidgetId: Int): PomodoroState {
+        val raw = prefs(context).getString("$KEY_POMO_PREFIX$appWidgetId", null) ?: return PomodoroState()
+        return runCatching { PomodoroState.fromJson(JSONObject(raw)) }.getOrDefault(PomodoroState())
+    }
+
+    fun setPomodoroState(context: Context, appWidgetId: Int, state: PomodoroState) {
+        prefs(context).edit().putString("$KEY_POMO_PREFIX$appWidgetId", state.toJson().toString()).apply()
+    }
+
+    fun getHydrationState(context: Context, appWidgetId: Int): HydrationState {
+        val raw = prefs(context).getString("$KEY_HYDRATION_PREFIX$appWidgetId", null) ?: return HydrationState()
+        return runCatching { HydrationState.fromJson(JSONObject(raw)) }.getOrDefault(HydrationState())
+    }
+
+    fun setHydrationState(context: Context, appWidgetId: Int, state: HydrationState) {
+        prefs(context).edit().putString("$KEY_HYDRATION_PREFIX$appWidgetId", state.toJson().toString()).apply()
+    }
+
+    fun saveFeedbackNote(context: Context, summary: String) {
+        val prev = getFeedbackHistory(context)
+        val updated = (listOf(summary) + prev).take(10).joinToString("\n---\n")
+        prefs(context).edit().putString(KEY_FEEDBACK_HISTORY, updated).apply()
+    }
+
+    fun getFeedbackHistory(context: Context): List<String> {
+        val raw = prefs(context).getString(KEY_FEEDBACK_HISTORY, null) ?: return emptyList()
+        return raw.split("\n---\n").filter { it.isNotBlank() }
     }
 
     fun getCachedWeather(context: Context): WeatherSnapshot? {

@@ -2,17 +2,22 @@ package com.nakshmirg.loom.widgets
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import com.nakshmirg.loom.core.CanvasSurfaceRenderer
 import com.nakshmirg.loom.core.FontManager
 import com.nakshmirg.loom.core.HabitState
+import com.nakshmirg.loom.core.HydrationState
+import com.nakshmirg.loom.core.PomodoroState
 import com.nakshmirg.loom.core.SearchEngine
 import com.nakshmirg.loom.core.ThemePresets
 import com.nakshmirg.loom.core.WeatherSnapshot
@@ -21,21 +26,22 @@ import com.nakshmirg.loom.core.WidgetType
 import com.nakshmirg.loom.data.CalendarRepository
 import com.nakshmirg.loom.data.DeviceStatsRepository
 import com.nakshmirg.loom.data.MediaListenerService
+import com.nakshmirg.loom.data.MoonPhaseHelper
 import com.nakshmirg.loom.data.QuoteCatalog
+import com.nakshmirg.loom.data.StorageStatsRepository
 import com.nakshmirg.loom.data.WeatherRepository
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Single source of truth renderer for all 12 Loom widgets.
- * Powers both live RemoteViews home screen widgets and the in-app Studio preview
- * so phones and tablets render identically with zero aspect-ratio warping.
+ * Single source of truth renderer for all 22 Loom widgets and their curated style variants.
  */
 object WidgetCanvasRenderer {
 
@@ -47,11 +53,14 @@ object WidgetCanvasRenderer {
         heightPx: Int,
         dpScale: Float,
         habitState: HabitState = HabitState(),
+        pomoState: PomodoroState = PomodoroState(),
+        hydrationState: HydrationState = HydrationState(),
         weatherSnapshot: WeatherSnapshot? = null,
         mediaSnapshot: MediaListenerService.MediaSnapshot = MediaListenerService.latestSnapshot,
         events: List<CalendarRepository.EventItem> = emptyList(),
         hasCalendarPermission: Boolean = true,
         stats: DeviceStatsRepository.DeviceStats = DeviceStatsRepository.DeviceStats(82, false, 31.2f, 54),
+        storageInfo: StorageStatsRepository.StorageInfo = StorageStatsRepository.StorageInfo(62f, 128f, 48, 52, "1d 6h"),
         isPreview: Boolean = false
     ): Bitmap {
         val config = ThemePresets.resolveDynamicColors(context, rawConfig)
@@ -60,18 +69,24 @@ object WidgetCanvasRenderer {
         when (type) {
             WidgetType.DIGITAL_CLOCK -> drawDigitalClock(context, canvas, inner, dpScale, config)
             WidgetType.ANALOG_CLOCK -> drawAnalogClock(canvas, inner, dpScale, config)
+            WidgetType.WORLD_CLOCK -> drawWorldClock(context, canvas, inner, dpScale, config)
             WidgetType.CALENDAR_MONTH -> drawCalendarMonth(context, canvas, inner, dpScale, config)
             WidgetType.CALENDAR_AGENDA -> drawCalendarAgenda(context, canvas, inner, dpScale, config, events, hasCalendarPermission)
-            WidgetType.SEARCH_BAR -> {
-                if (isPreview) drawSearchBarPreview(context, canvas, inner, dpScale, config)
-            }
+            WidgetType.SEARCH_BAR -> if (isPreview) drawSearchBarPreview(context, canvas, inner, dpScale, config)
+            WidgetType.AI_HUB -> if (isPreview) drawAiHubPreview(context, canvas, inner, dpScale, config)
             WidgetType.BATTERY -> drawBattery(context, canvas, inner, dpScale, config, stats)
-            WidgetType.QUICK_DOCK -> {
-                if (isPreview) drawQuickDockPreview(context, canvas, inner, dpScale, config)
-            }
+            WidgetType.STORAGE_INFO -> drawStorageInfo(context, canvas, inner, dpScale, config, storageInfo)
+            WidgetType.QUICK_DOCK -> if (isPreview) drawQuickDockPreview(context, canvas, inner, config)
+            WidgetType.QUICK_CONTACT -> drawQuickContact(context, canvas, inner, dpScale, config)
             WidgetType.NOTE_QUOTE -> drawNoteQuote(context, canvas, inner, dpScale, config)
             WidgetType.HABIT -> drawHabit(context, canvas, inner, dpScale, config, habitState)
+            WidgetType.POMODORO -> drawPomodoro(context, canvas, inner, dpScale, config, pomoState)
+            WidgetType.CHECKLIST -> drawChecklist(context, canvas, inner, dpScale, config)
             WidgetType.COUNTDOWN -> drawCountdown(context, canvas, inner, dpScale, config)
+            WidgetType.YEAR_PROGRESS -> drawYearProgress(context, canvas, inner, dpScale, config)
+            WidgetType.HYDRATION -> drawHydration(context, canvas, inner, dpScale, config, hydrationState)
+            WidgetType.PHOTO_FRAME -> drawPhotoFrame(context, canvas, inner, dpScale, config, isPreview)
+            WidgetType.MOON_PHASE -> drawMoonPhase(context, canvas, inner, dpScale, config)
             WidgetType.MEDIA -> drawMedia(context, canvas, inner, dpScale, config, mediaSnapshot, isPreview)
             WidgetType.WEATHER -> drawWeather(context, canvas, inner, dpScale, config, weatherSnapshot)
         }
@@ -90,21 +105,25 @@ object WidgetCanvasRenderer {
         else -> inner.left
     }
 
-    private fun drawDigitalClock(
-        context: Context,
-        canvas: Canvas,
-        inner: RectF,
-        dp: Float,
-        config: WidgetConfig
-    ) {
-        val now = Date()
-        val timePattern = when {
+    private fun drawDigitalClock(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
+        val cal = Calendar.getInstance()
+        when (config.styleVariant) {
+            "stacked" -> drawStackedClock(context, canvas, inner, dp, config, cal)
+            "split_flip" -> drawSplitFlipClock(context, canvas, inner, dp, config, cal)
+            "word" -> drawWordClock(context, canvas, inner, dp, config, cal)
+            "terminal" -> drawTerminalClock(context, canvas, inner, dp, config, cal)
+            else -> drawClassicDigitalClock(context, canvas, inner, dp, config, cal.time)
+        }
+    }
+
+    private fun drawClassicDigitalClock(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, now: Date) {
+        val pattern = when {
             config.use24Hour && config.showSeconds -> "HH:mm:ss"
             config.use24Hour -> "HH:mm"
             config.showSeconds -> "h:mm:ss"
             else -> "h:mm"
         }
-        val timeStr = SimpleDateFormat(timePattern, Locale.getDefault()).format(now)
+        val timeStr = SimpleDateFormat(pattern, Locale.getDefault()).format(now)
         val dateStr = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(now)
         val amPmStr = if (config.use24Hour) "" else SimpleDateFormat(" a", Locale.getDefault()).format(now)
 
@@ -114,765 +133,649 @@ object WidgetCanvasRenderer {
             textAlign = alignFor(config)
             textSize = min(inner.height() * (if (config.showDate) 0.56f else 0.72f), inner.width() * 0.28f) * config.textScale
         }
-        // Fit width gracefully on narrow phone/tablet slots
-        val maxTextW = inner.width() * 0.96f
+        val maxW = inner.width() * 0.96f
         val fullSample = if (amPmStr.isNotEmpty()) "$timeStr$amPmStr" else timeStr
         val measured = timePaint.measureText(fullSample)
-        if (measured > maxTextW && measured > 0f) {
-            timePaint.textSize *= (maxTextW / measured)
-        }
+        if (measured > maxW && measured > 0f) timePaint.textSize *= (maxW / measured)
 
         val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = config.secondaryTextColor
             typeface = FontManager.get(context, config.fontId, bold = false)
             textAlign = alignFor(config)
-            textSize = (min(inner.height() * 0.18f, 16f * dp) * config.textScale).coerceAtLeast(10f * dp)
+            textSize = (min(inner.height() * 0.18f, 15f * dp) * config.textScale).coerceAtLeast(9.5f * dp)
         }
-
         val x = anchorX(inner, config)
         if (config.showDate) {
             val totalH = timePaint.textSize + datePaint.textSize * 1.45f
-            val timeBaseline = inner.centerY() - totalH * 0.5f + timePaint.textSize * 0.85f
-            canvas.drawText(timeStr, x, timeBaseline, timePaint)
+            val base = inner.centerY() - totalH * 0.5f + timePaint.textSize * 0.85f
+            canvas.drawText(timeStr, x, base, timePaint)
             if (amPmStr.isNotEmpty() && config.alignment == "left") {
-                val ampPaint = Paint(datePaint).apply {
-                    color = config.accentColor
-                    textAlign = Paint.Align.LEFT
-                    textSize = timePaint.textSize * 0.28f
-                }
-                canvas.drawText(amPmStr.trim(), x + timePaint.measureText(timeStr) + 6f * dp, timeBaseline, ampPaint)
+                canvas.drawText(amPmStr.trim(), x + timePaint.measureText(timeStr) + 6f * dp, base, Paint(datePaint).apply {
+                    color = config.accentColor; textAlign = Paint.Align.LEFT; textSize = timePaint.textSize * 0.28f
+                })
             }
-            canvas.drawText(dateStr.uppercase(Locale.getDefault()), x, timeBaseline + datePaint.textSize * 1.45f, datePaint)
+            canvas.drawText(dateStr.uppercase(Locale.getDefault()), x, base + datePaint.textSize * 1.45f, datePaint)
         } else {
             val fm = timePaint.fontMetrics
-            val baseline = inner.centerY() - (fm.ascent + fm.descent) * 0.5f
-            canvas.drawText(timeStr, x, baseline, timePaint)
+            canvas.drawText(timeStr, x, inner.centerY() - (fm.ascent + fm.descent) * 0.5f, timePaint)
         }
+    }
+
+    private fun drawStackedClock(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, cal: Calendar) {
+        val hr = if (config.use24Hour) String.format(Locale.US, "%02d", cal.get(Calendar.HOUR_OF_DAY))
+        else String.format(Locale.US, "%02d", cal.get(Calendar.HOUR).let { if (it == 0) 12 else it })
+        val mn = String.format(Locale.US, "%02d", cal.get(Calendar.MINUTE))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = FontManager.get(context, config.fontId, bold = true)
+            textAlign = Paint.Align.CENTER
+            textSize = min(inner.height() * 0.44f, inner.width() * 0.36f) * config.textScale
+        }
+        val cx = inner.centerX()
+        p.color = config.textColor
+        canvas.drawText(hr, cx, inner.centerY() - 2f * dp, p)
+        p.color = config.accentColor
+        canvas.drawText(mn, cx, inner.centerY() + p.textSize * 0.90f, p)
+        if (config.showDate) {
+            val dateStr = SimpleDateFormat("EEE · MMM d", Locale.getDefault()).format(cal.time)
+            val dpPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = config.secondaryTextColor
+                textAlign = Paint.Align.CENTER
+                textSize = (10.5f * dp * config.textScale).coerceAtLeast(8f * dp)
+                typeface = FontManager.get(context, config.fontId, bold = false)
+            }
+            canvas.drawText(dateStr.uppercase(Locale.getDefault()), cx, inner.bottom - 2f * dp, dpPaint)
+        }
+    }
+
+    private fun drawSplitFlipClock(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, cal: Calendar) {
+        val hr = if (config.use24Hour) String.format(Locale.US, "%02d", cal.get(Calendar.HOUR_OF_DAY))
+        else String.format(Locale.US, "%02d", cal.get(Calendar.HOUR).let { if (it == 0) 12 else it })
+        val mn = String.format(Locale.US, "%02d", cal.get(Calendar.MINUTE))
+        val gap = 10f * dp
+        val tileW = (inner.width() - gap) * 0.5f
+        val tileH = inner.height() * 0.92f
+        val top = inner.centerY() - tileH * 0.5f
+        val r1 = RectF(inner.left, top, inner.left + tileW, top + tileH)
+        val r2 = RectF(inner.left + tileW + gap, top, inner.right, top + tileH)
+        val tileBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.textColor, 26) }
+        val splitLine = Paint().apply { color = CanvasSurfaceRenderer.withAlpha(config.bgColor, 175); strokeWidth = 1.6f * dp }
+        val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.textColor
+            typeface = FontManager.get(context, config.fontId, bold = true)
+            textAlign = Paint.Align.CENTER
+            textSize = min(tileH * 0.62f, tileW * 0.52f) * config.textScale
+        }
+        val fm = txt.fontMetrics
+        listOf(r1 to hr, r2 to mn).forEach { (rect, label) ->
+            canvas.drawRoundRect(rect, 12f * dp, 12f * dp, tileBg)
+            canvas.drawText(label, rect.centerX(), rect.centerY() - (fm.ascent + fm.descent) * 0.5f, txt)
+            canvas.drawLine(rect.left + 4f * dp, rect.centerY(), rect.right - 4f * dp, rect.centerY(), splitLine)
+        }
+    }
+
+    private fun drawWordClock(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, cal: Calendar) {
+        val h = cal.get(Calendar.HOUR).let { if (it == 0) 12 else it }
+        val m = cal.get(Calendar.MINUTE)
+        val words = arrayOf("twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
+        val nextH = words[(h % 12) + 1]
+        val phrase = when {
+            m < 3 -> "It is\n${words[h]} o'clock"
+            m < 8 -> "Five past\n${words[h]}"
+            m < 13 -> "Ten past\n${words[h]}"
+            m < 18 -> "Quarter past\n${words[h]}"
+            m < 23 -> "Twenty past\n${words[h]}"
+            m < 28 -> "Twenty-five\npast ${words[h]}"
+            m < 33 -> "Half past\n${words[h]}"
+            m < 38 -> "Twenty-five\nto $nextH"
+            m < 43 -> "Twenty to\n$nextH"
+            m < 48 -> "Quarter to\n$nextH"
+            m < 53 -> "Ten to\n$nextH"
+            m < 58 -> "Five to\n$nextH"
+            else -> "Almost\n$nextH"
+        }
+        val lines = phrase.split("\n")
+        val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.secondaryTextColor
+            typeface = FontManager.get(context, config.fontId, bold = false)
+            textSize = (min(inner.height() * 0.24f, 20f * dp) * config.textScale).coerceAtLeast(11f * dp)
+        }
+        val p2 = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.textColor
+            typeface = FontManager.get(context, config.fontId, bold = true)
+            textSize = (min(inner.height() * 0.30f, 24f * dp) * config.textScale).coerceAtLeast(13f * dp)
+        }
+        canvas.drawText(lines[0], inner.left, inner.centerY() - 6f * dp, p1)
+        canvas.drawText(lines[1], inner.left, inner.centerY() + p2.textSize * 0.92f, p2)
+    }
+
+    private fun drawTerminalClock(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, cal: Calendar) {
+        val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(cal.time)
+        val date = SimpleDateFormat("yyyy-MM-dd EEE", Locale.getDefault()).format(cal.time)
+        val mono = FontManager.get(context, FontManager.CLEAN_MONO, bold = false)
+        val monoB = FontManager.get(context, FontManager.CLEAN_MONO, bold = true)
+        val head = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = monoB; textSize = 10f * dp * config.textScale }
+        val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = monoB; textSize = min(inner.height() * 0.42f, 30f * dp) * config.textScale }
+        val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = mono; textSize = 10.5f * dp * config.textScale }
+        canvas.drawText("> loom --time", inner.left, inner.top + head.textSize, head)
+        canvas.drawText(time, inner.left, inner.centerY() + body.textSize * 0.36f, body)
+        canvas.drawText("[$date]", inner.left, inner.bottom - 2f * dp, sub)
     }
 
     private fun drawAnalogClock(canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
         val cx = inner.centerX()
         val cy = inner.centerY()
         val radius = min(inner.width(), inner.height()) * 0.46f
-
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1.6f * dp
+            style = Paint.Style.STROKE; strokeWidth = 1.6f * dp
             color = CanvasSurfaceRenderer.withAlpha(config.secondaryTextColor, 110)
         }
         canvas.drawCircle(cx, cy, radius, ringPaint)
-
-        // Dial markers
-        val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            strokeCap = Paint.Cap.ROUND
-            color = CanvasSurfaceRenderer.withAlpha(config.textColor, 190)
-        }
-        for (i in 0 until 12) {
-            val angle = Math.toRadians(i * 30.0 - 90.0)
-            val isQuarter = i % 3 == 0
-            when (config.analogDialStyle) {
-                "dots" -> {
-                    val mr = radius * 0.84f
-                    markerPaint.style = Paint.Style.FILL
-                    markerPaint.color = if (isQuarter) config.accentColor else CanvasSurfaceRenderer.withAlpha(config.textColor, 160)
-                    canvas.drawCircle(
-                        cx + (cos(angle) * mr).toFloat(),
-                        cy + (sin(angle) * mr).toFloat(),
-                        (if (isQuarter) 2.6f else 1.5f) * dp,
-                        markerPaint
-                    )
-                }
-                "minimal" -> {
-                    if (isQuarter) {
-                        markerPaint.style = Paint.Style.STROKE
-                        markerPaint.strokeWidth = 2.2f * dp
-                        canvas.drawLine(
-                            cx + (cos(angle) * radius * 0.80f).toFloat(),
-                            cy + (sin(angle) * radius * 0.80f).toFloat(),
-                            cx + (cos(angle) * radius * 0.92f).toFloat(),
-                            cy + (sin(angle) * radius * 0.92f).toFloat(),
-                            markerPaint
-                        )
-                    }
-                }
-                else -> {
-                    markerPaint.style = Paint.Style.STROKE
-                    markerPaint.strokeWidth = (if (isQuarter) 2.2f else 1.1f) * dp
-                    val start = if (isQuarter) radius * 0.78f else radius * 0.86f
-                    canvas.drawLine(
-                        cx + (cos(angle) * start).toFloat(),
-                        cy + (sin(angle) * start).toFloat(),
-                        cx + (cos(angle) * radius * 0.93f).toFloat(),
-                        cy + (sin(angle) * radius * 0.93f).toFloat(),
-                        markerPaint
-                    )
-                }
-            }
-        }
 
         val cal = Calendar.getInstance()
         val sec = cal.get(Calendar.SECOND)
         val min = cal.get(Calendar.MINUTE) + sec / 60f
         val hr = (cal.get(Calendar.HOUR) % 12) + min / 60f
 
-        val hourAngle = Math.toRadians(hr * 30.0 - 90.0)
-        val minAngle = Math.toRadians(min * 6.0 - 90.0)
-        val secAngle = Math.toRadians(sec * 6.0 - 90.0)
-
-        val hourPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.textColor
-            strokeWidth = 3.8f * dp
-            strokeCap = Paint.Cap.ROUND
+        if (config.analogDialStyle == "chrono") {
+            val oval = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            canvas.drawArc(oval, -90f, (min / 60f) * 360f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 3f * dp; strokeCap = Paint.Cap.ROUND; color = config.accentColor
+            })
         }
-        canvas.drawLine(
-            cx, cy,
-            cx + (cos(hourAngle) * radius * 0.50f).toFloat(),
-            cy + (sin(hourAngle) * radius * 0.50f).toFloat(),
-            hourPaint
-        )
 
-        val minPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = CanvasSurfaceRenderer.withAlpha(config.textColor, 230)
-            strokeWidth = 2.6f * dp
-            strokeCap = Paint.Cap.ROUND
-        }
-        canvas.drawLine(
-            cx, cy,
-            cx + (cos(minAngle) * radius * 0.72f).toFloat(),
-            cy + (sin(minAngle) * radius * 0.72f).toFloat(),
-            minPaint
-        )
-
-        if (config.showSeconds) {
-            val secPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = config.accentColor
-                strokeWidth = 1.4f * dp
-                strokeCap = Paint.Cap.ROUND
+        val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; color = CanvasSurfaceRenderer.withAlpha(config.textColor, 190) }
+        for (i in 0 until 12) {
+            val angle = Math.toRadians(i * 30.0 - 90.0)
+            val isQ = i % 3 == 0
+            when (config.analogDialStyle) {
+                "dots" -> {
+                    markerPaint.style = Paint.Style.FILL
+                    markerPaint.color = if (isQ) config.accentColor else CanvasSurfaceRenderer.withAlpha(config.textColor, 160)
+                    canvas.drawCircle(cx + (cos(angle) * radius * 0.84f).toFloat(), cy + (sin(angle) * radius * 0.84f).toFloat(), (if (isQ) 2.8f else 1.5f) * dp, markerPaint)
+                }
+                "minimal" -> if (isQ) {
+                    markerPaint.style = Paint.Style.STROKE; markerPaint.strokeWidth = 2.4f * dp
+                    canvas.drawLine(cx + (cos(angle) * radius * 0.78f).toFloat(), cy + (sin(angle) * radius * 0.78f).toFloat(), cx + (cos(angle) * radius * 0.92f).toFloat(), cy + (sin(angle) * radius * 0.92f).toFloat(), markerPaint)
+                }
+                else -> {
+                    markerPaint.style = Paint.Style.STROKE; markerPaint.strokeWidth = (if (isQ) 2.2f else 1.1f) * dp
+                    val start = if (isQ) radius * 0.78f else radius * 0.86f
+                    canvas.drawLine(cx + (cos(angle) * start).toFloat(), cy + (sin(angle) * start).toFloat(), cx + (cos(angle) * radius * 0.93f).toFloat(), cy + (sin(angle) * radius * 0.93f).toFloat(), markerPaint)
+                }
             }
-            canvas.drawLine(
-                cx - (cos(secAngle) * radius * 0.14f).toFloat(),
-                cy - (sin(secAngle) * radius * 0.14f).toFloat(),
-                cx + (cos(secAngle) * radius * 0.80f).toFloat(),
-                cy + (sin(secAngle) * radius * 0.80f).toFloat(),
-                secPaint
-            )
         }
-
-        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor }
-        canvas.drawCircle(cx, cy, 3.6f * dp, dotPaint)
+        val ha = Math.toRadians(hr * 30.0 - 90.0)
+        val ma = Math.toRadians(min * 6.0 - 90.0)
+        val sa = Math.toRadians(sec * 6.0 - 90.0)
+        canvas.drawLine(cx, cy, cx + (cos(ha) * radius * 0.50f).toFloat(), cy + (sin(ha) * radius * 0.50f).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; strokeWidth = 3.8f * dp; strokeCap = Paint.Cap.ROUND })
+        canvas.drawLine(cx, cy, cx + (cos(ma) * radius * 0.72f).toFloat(), cy + (sin(ma) * radius * 0.72f).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.textColor, 230); strokeWidth = 2.6f * dp; strokeCap = Paint.Cap.ROUND })
+        if (config.showSeconds) {
+            canvas.drawLine(cx - (cos(sa) * radius * 0.14f).toFloat(), cy - (sin(sa) * radius * 0.14f).toFloat(), cx + (cos(sa) * radius * 0.80f).toFloat(), cy + (sin(sa) * radius * 0.80f).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; strokeWidth = 1.4f * dp; strokeCap = Paint.Cap.ROUND })
+        }
+        canvas.drawCircle(cx, cy, 3.6f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor })
     }
 
-    private fun drawCalendarMonth(
-        context: Context,
-        canvas: Canvas,
-        inner: RectF,
-        dp: Float,
-        config: WidgetConfig
-    ) {
+    private fun drawWorldClock(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
+        val zones = config.worldClockZones.ifEmpty { listOf("Asia/Kolkata", "Europe/London", "America/New_York") }.take(3)
+        val rowH = inner.height() / zones.size
+        val now = Date()
+        val cityP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = (min(rowH * 0.42f, 14.5f * dp) * config.textScale).coerceAtLeast(10f * dp) }
+        val timeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.RIGHT; textSize = (min(rowH * 0.48f, 16f * dp) * config.textScale).coerceAtLeast(11f * dp) }
+        zones.forEachIndexed { idx, tzId ->
+            val tz = TimeZone.getTimeZone(tzId)
+            val fmt = SimpleDateFormat(if (config.use24Hour) "HH:mm" else "h:mm a", Locale.US).apply { timeZone = tz }
+            val cal = Calendar.getInstance(tz)
+            val isDay = cal.get(Calendar.HOUR_OF_DAY) in 6..18
+            val cy = inner.top + rowH * idx + rowH * 0.5f
+            val dotCol = if (isDay) 0xFFF5B971.toInt() else 0xFF7CC4FA.toInt()
+            canvas.drawCircle(inner.left + 4f * dp, cy, 3.6f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dotCol })
+            val label = tzId.substringAfterLast('/').replace('_', ' ')
+            val fm = cityP.fontMetrics
+            canvas.drawText(label, inner.left + 14f * dp, cy - (fm.ascent + fm.descent) * 0.5f, cityP)
+            canvas.drawText(fmt.format(now), inner.right, cy - (fm.ascent + fm.descent) * 0.5f, timeP)
+        }
+    }
+
+    private fun drawCalendarMonth(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
         val cal = Calendar.getInstance()
         val today = cal.get(Calendar.DAY_OF_MONTH)
         val monthTitle = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(cal.time)
         val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-
-        val firstDayCal = (cal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1) }
-        val firstDow = firstDayCal.get(Calendar.DAY_OF_WEEK) // 1=Sun .. 7=Sat
-        val startOffset = if (config.weekStartsMonday) {
-            (firstDow + 5) % 7 // Mon=0 .. Sun=6
-        } else {
-            firstDow - 1 // Sun=0 .. Sat=6
-        }
+        val firstDow = (cal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1) }.get(Calendar.DAY_OF_WEEK)
+        val startOffset = if (config.weekStartsMonday) (firstDow + 5) % 7 else firstDow - 1
 
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.textColor
+            color = if (config.styleVariant == "accent_header") config.accentColor else config.textColor
             typeface = FontManager.get(context, config.fontId, bold = true)
             textSize = (min(inner.height() * 0.11f, 17f * dp) * config.textScale).coerceAtLeast(10f * dp)
         }
         canvas.drawText(monthTitle, inner.left, inner.top + headerPaint.textSize, headerPaint)
-
-        val labels = if (config.weekStartsMonday) {
-            listOf("M", "T", "W", "T", "F", "S", "S")
-        } else {
-            listOf("S", "M", "T", "W", "T", "F", "S")
-        }
-
+        val labels = if (config.weekStartsMonday) listOf("M", "T", "W", "T", "F", "S", "S") else listOf("S", "M", "T", "W", "T", "F", "S")
         val colW = inner.width() / 7f
         val dowY = inner.top + headerPaint.textSize * 2.1f
         val dowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.accentColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textAlign = Paint.Align.CENTER
-            textSize = (min(inner.height() * 0.068f, 11f * dp) * config.textScale).coerceAtLeast(8f * dp)
+            color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true)
+            textAlign = Paint.Align.CENTER; textSize = (min(inner.height() * 0.068f, 11f * dp) * config.textScale).coerceAtLeast(8f * dp)
         }
-        labels.forEachIndexed { i, lbl ->
-            canvas.drawText(lbl, inner.left + colW * i + colW * 0.5f, dowY, dowPaint)
-        }
+        labels.forEachIndexed { i, lbl -> canvas.drawText(lbl, inner.left + colW * i + colW * 0.5f, dowY, dowPaint) }
 
         val gridTop = dowY + dowPaint.textSize * 0.8f
-        val rows = 6
-        val rowH = (inner.bottom - gridTop) / rows
-        val cellTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = FontManager.get(context, config.fontId, bold = false)
-            textAlign = Paint.Align.CENTER
-            textSize = (min(rowH * 0.52f, 13f * dp) * config.textScale).coerceAtLeast(8f * dp)
-        }
-        val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.accentColor
-            style = Paint.Style.FILL
-        }
+        val rowH = (inner.bottom - gridTop) / 6f
+        val cellP = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = (min(rowH * 0.52f, 13f * dp) * config.textScale).coerceAtLeast(8f * dp) }
+        val pillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor }
 
         for (day in 1..daysInMonth) {
             val slot = startOffset + day - 1
-            val r = slot / 7
-            val c = slot % 7
+            val r = slot / 7; val c = slot % 7
             val cx = inner.left + colW * c + colW * 0.5f
             val cy = gridTop + rowH * r + rowH * 0.52f
             val isToday = day == today
-            val isWeekend = if (config.weekStartsMonday) (c == 5 || c == 6) else (c == 0 || c == 6)
-
+            val isWknd = if (config.weekStartsMonday) (c == 5 || c == 6) else (c == 0 || c == 6)
             if (isToday) {
-                val pillR = min(colW, rowH) * 0.40f
-                canvas.drawCircle(cx, cy, pillR, pillPaint)
-                cellTextPaint.color = if (Color.luminance(config.accentColor) > 0.55f) Color.BLACK else Color.WHITE
-                cellTextPaint.typeface = FontManager.get(context, config.fontId, bold = true)
+                canvas.drawCircle(cx, cy, min(colW, rowH) * 0.40f, pillP)
+                cellP.color = if (Color.luminance(config.accentColor) > 0.55f) Color.BLACK else Color.WHITE
+                cellP.typeface = FontManager.get(context, config.fontId, bold = true)
             } else {
-                cellTextPaint.color = if (isWeekend) {
-                    CanvasSurfaceRenderer.withAlpha(config.secondaryTextColor, 180)
-                } else {
-                    config.textColor
-                }
-                cellTextPaint.typeface = FontManager.get(context, config.fontId, bold = false)
+                cellP.color = if (isWknd) CanvasSurfaceRenderer.withAlpha(config.secondaryTextColor, 180) else config.textColor
+                cellP.typeface = FontManager.get(context, config.fontId, bold = false)
             }
-            val fm = cellTextPaint.fontMetrics
-            canvas.drawText(day.toString(), cx, cy - (fm.ascent + fm.descent) * 0.5f, cellTextPaint)
+            val fm = cellP.fontMetrics
+            canvas.drawText(day.toString(), cx, cy - (fm.ascent + fm.descent) * 0.5f, cellP)
         }
     }
 
-    private fun drawCalendarAgenda(
-        context: Context,
-        canvas: Canvas,
-        inner: RectF,
-        dp: Float,
-        config: WidgetConfig,
-        events: List<CalendarRepository.EventItem>,
-        hasPermission: Boolean
-    ) {
+    private fun drawCalendarAgenda(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, events: List<CalendarRepository.EventItem>, hasPermission: Boolean) {
         val dateHeader = SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(Date())
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.accentColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textSize = (min(inner.height() * 0.13f, 14f * dp) * config.textScale).coerceAtLeast(10f * dp)
-        }
-        canvas.drawText(dateHeader.uppercase(Locale.getDefault()), inner.left, inner.top + titlePaint.textSize, titlePaint)
-
-        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.textColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textSize = (min(inner.height() * 0.12f, 14f * dp) * config.textScale).coerceAtLeast(10f * dp)
-        }
-        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.secondaryTextColor
-            typeface = FontManager.get(context, config.fontId, bold = false)
-            textSize = (min(inner.height() * 0.095f, 11.5f * dp) * config.textScale).coerceAtLeast(8.5f * dp)
-        }
-
-        val startY = inner.top + titlePaint.textSize * 2.1f
+        val titleP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = (min(inner.height() * 0.13f, 14f * dp) * config.textScale).coerceAtLeast(10f * dp) }
+        canvas.drawText(dateHeader.uppercase(Locale.getDefault()), inner.left, inner.top + titleP.textSize, titleP)
+        val bodyP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = (min(inner.height() * 0.12f, 14f * dp) * config.textScale).coerceAtLeast(10f * dp) }
+        val subP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = FontManager.get(context, config.fontId, bold = false); textSize = (min(inner.height() * 0.095f, 11.5f * dp) * config.textScale).coerceAtLeast(8.5f * dp) }
+        val startY = inner.top + titleP.textSize * 2.1f
         if (!hasPermission) {
-            canvas.drawText("Calendar access needed", inner.left, startY + bodyPaint.textSize * 0.6f, bodyPaint)
-            canvas.drawText("Open Loom → Settings to enable Agenda", inner.left, startY + bodyPaint.textSize * 1.9f, subPaint)
+            canvas.drawText("Calendar access needed", inner.left, startY + bodyP.textSize * 0.6f, bodyP)
+            canvas.drawText("Open Loom → Settings to enable Agenda", inner.left, startY + bodyP.textSize * 1.9f, subP)
             return
         }
         if (events.isEmpty()) {
-            canvas.drawText("Clear schedule ahead", inner.left, startY + bodyPaint.textSize * 0.6f, bodyPaint)
-            canvas.drawText("No upcoming events in the next 14 days.", inner.left, startY + bodyPaint.textSize * 1.9f, subPaint)
+            canvas.drawText("Clear schedule ahead", inner.left, startY + bodyP.textSize * 0.6f, bodyP)
+            canvas.drawText("No upcoming events in the next 14 days.", inner.left, startY + bodyP.textSize * 1.9f, subP)
             return
         }
-
-        val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor }
+        val barP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor }
         val timeFmt = SimpleDateFormat("EEE h:mm a", Locale.getDefault())
         val dayFmt = SimpleDateFormat("EEE · All day", Locale.getDefault())
-        val maxItems = ((inner.bottom - startY) / (bodyPaint.textSize * 2.4f)).toInt().coerceIn(1, 4)
+        val maxItems = ((inner.bottom - startY) / (bodyP.textSize * 2.4f)).toInt().coerceIn(1, 4)
         val itemH = (inner.bottom - startY) / maxItems
-
         events.take(maxItems).forEachIndexed { i, ev ->
             val y = startY + i * itemH
-            canvas.drawRoundRect(
-                inner.left, y + 3f * dp,
-                inner.left + 3f * dp, y + itemH - 8f * dp,
-                2f * dp, 2f * dp, barPaint
-            )
+            canvas.drawRoundRect(inner.left, y + 3f * dp, inner.left + 3f * dp, y + itemH - 8f * dp, 2f * dp, 2f * dp, barP)
             val tx = inner.left + 10f * dp
-            val trimmed = ellipsize(ev.title, bodyPaint, inner.right - tx)
-            canvas.drawText(trimmed, tx, y + bodyPaint.textSize * 1.05f, bodyPaint)
-            val timeLabel = if (ev.allDay) dayFmt.format(Date(ev.startMillis)) else timeFmt.format(Date(ev.startMillis))
-            canvas.drawText(timeLabel, tx, y + bodyPaint.textSize * 1.05f + subPaint.textSize * 1.25f, subPaint)
+            canvas.drawText(ellipsize(ev.title, bodyP, inner.right - tx), tx, y + bodyP.textSize * 1.05f, bodyP)
+            canvas.drawText(if (ev.allDay) dayFmt.format(Date(ev.startMillis)) else timeFmt.format(Date(ev.startMillis)), tx, y + bodyP.textSize * 1.05f + subP.textSize * 1.25f, subP)
         }
     }
 
-    private fun drawSearchBarPreview(
-        context: Context,
-        canvas: Canvas,
-        inner: RectF,
-        dp: Float,
-        config: WidgetConfig
-    ) {
+    private fun drawSearchBarPreview(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
         val engine = SearchEngine.fromId(config.searchEngine)
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.secondaryTextColor
-            typeface = FontManager.get(context, config.fontId, bold = false)
-            textSize = (min(inner.height() * 0.42f, 14f * dp) * config.textScale).coerceAtLeast(10f * dp)
-        }
-        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.accentColor
-            style = Paint.Style.FILL
-        }
+        val textP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = FontManager.get(context, config.fontId, bold = false); textSize = (min(inner.height() * 0.42f, 14f * dp) * config.textScale).coerceAtLeast(10f * dp) }
         val dotR = min(inner.height() * 0.36f, 11f * dp)
         val cy = inner.centerY()
-        canvas.drawCircle(inner.left + dotR, cy, dotR, badgePaint)
-
-        val gPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        canvas.drawCircle(inner.left + dotR, cy, dotR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor })
+        val gP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (Color.luminance(config.accentColor) > 0.55f) Color.BLACK else Color.WHITE
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textAlign = Paint.Align.CENTER
-            textSize = dotR * 1.25f
+            typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.CENTER; textSize = dotR * 1.25f
         }
-        val fm = gPaint.fontMetrics
-        canvas.drawText(engine.label.first().toString(), inner.left + dotR, cy - (fm.ascent + fm.descent) * 0.5f, gPaint)
-
-        val activeButtons = buildList {
+        val fm = gP.fontMetrics
+        canvas.drawText(engine.label.first().toString(), inner.left + dotR, cy - (fm.ascent + fm.descent) * 0.5f, gP)
+        val active = buildList {
             if (config.searchShowVoice) add("MIC")
             if (config.searchShowLens) add("LENS")
             if (config.searchShowAiMode) add("AI")
             if (config.searchShowGemini) add("✦")
         }
-        val pillW = 28f * dp
-        val gap = 6f * dp
-        val buttonsReserve = activeButtons.size * (pillW + gap)
-
-        val placeholder = ellipsize(config.searchPlaceholder.ifBlank { "Search ${engine.label}…" }, textPaint, inner.width() - dotR * 2 - 16f * dp - buttonsReserve)
-        val pfm = textPaint.fontMetrics
-        canvas.drawText(placeholder, inner.left + dotR * 2 + 10f * dp, cy - (pfm.ascent + pfm.descent) * 0.5f, textPaint)
-
-        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = CanvasSurfaceRenderer.withAlpha(config.textColor, 26)
-        }
-        val pillTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.textColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textAlign = Paint.Align.CENTER
-            textSize = 8.5f * dp
-        }
+        val pillW = 28f * dp; val gap = 6f * dp
+        val placeholder = ellipsize(config.searchPlaceholder.ifBlank { "Search ${engine.label}…" }, textP, inner.width() - dotR * 2 - 16f * dp - active.size * (pillW + gap))
+        val pfm = textP.fontMetrics
+        canvas.drawText(placeholder, inner.left + dotR * 2 + 10f * dp, cy - (pfm.ascent + pfm.descent) * 0.5f, textP)
+        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.textColor, 26) }
+        val pillTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.CENTER; textSize = 8.5f * dp }
         var rx = inner.right
-        activeButtons.asReversed().forEach { label ->
+        active.asReversed().forEach { lbl ->
             val rect = RectF(rx - pillW, cy - 12f * dp, rx, cy + 12f * dp)
             canvas.drawRoundRect(rect, 12f * dp, 12f * dp, pillBg)
             val lfm = pillTxt.fontMetrics
-            canvas.drawText(label, rect.centerX(), rect.centerY() - (lfm.ascent + lfm.descent) * 0.5f, pillTxt)
+            canvas.drawText(lbl, rect.centerX(), rect.centerY() - (lfm.ascent + lfm.descent) * 0.5f, pillTxt)
             rx -= (pillW + gap)
         }
     }
 
-    private fun drawBattery(
-        context: Context,
-        canvas: Canvas,
-        inner: RectF,
-        dp: Float,
-        config: WidgetConfig,
-        stats: DeviceStatsRepository.DeviceStats
-    ) {
+    private fun drawAiHubPreview(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
+        val items = listOf("✦ Gemini", "AI Mode", "Perplexity", "Voice")
+        val gap = 8f * dp
+        val w = (inner.width() - gap * (items.size - 1)) / items.size
+        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.accentColor, 42) }
+        val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.CENTER; textSize = 9.5f * dp }
+        items.forEachIndexed { i, lbl ->
+            val left = inner.left + i * (w + gap)
+            val r = RectF(left, inner.centerY() - 18f * dp, left + w, inner.centerY() + 18f * dp)
+            canvas.drawRoundRect(r, 12f * dp, 12f * dp, pillBg)
+            val fm = txtP.fontMetrics
+            canvas.drawText(lbl, r.centerX(), r.centerY() - (fm.ascent + fm.descent) * 0.5f, txtP)
+        }
+    }
+
+    private fun drawBattery(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, stats: DeviceStatsRepository.DeviceStats) {
         val isWide = inner.width() > inner.height() * 1.25f
-        val ringDiameter = min(inner.height() * 0.84f, if (isWide) inner.width() * 0.44f else inner.width() * 0.72f)
-        val cx = if (isWide) inner.left + ringDiameter * 0.54f else inner.centerX()
-        val cy = if (isWide || !config.showRamInBattery) inner.centerY() else inner.top + ringDiameter * 0.52f
-        val r = ringDiameter * 0.44f
-        val stroke = maxOf(4f * dp, r * 0.16f)
-
-        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            color = CanvasSurfaceRenderer.withAlpha(config.textColor, 38)
-        }
-        val progPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            strokeCap = Paint.Cap.ROUND
-            color = if (stats.batteryPercent <= 15 && !stats.isCharging) 0xFFEF5350.toInt() else config.accentColor
-        }
+        val ringD = min(inner.height() * 0.84f, if (isWide) inner.width() * 0.44f else inner.width() * 0.72f)
+        val cx = if (isWide) inner.left + ringD * 0.54f else inner.centerX()
+        val cy = if (isWide || !config.showRamInBattery) inner.centerY() else inner.top + ringD * 0.52f
+        val r = ringD * 0.44f; val stroke = maxOf(4f * dp, r * 0.16f)
         val oval = RectF(cx - r, cy - r, cx + r, cy + r)
-        canvas.drawOval(oval, trackPaint)
-        canvas.drawArc(oval, -90f, (stats.batteryPercent / 100f) * 360f, false, progPaint)
-
-        val pctPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.textColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textAlign = Paint.Align.CENTER
-            textSize = (r * 0.58f * config.textScale).coerceAtLeast(12f * dp)
-        }
-        val fm = pctPaint.fontMetrics
-        canvas.drawText("${stats.batteryPercent}%", cx, cy - (fm.ascent + fm.descent) * 0.5f, pctPaint)
-
-        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.secondaryTextColor
-            typeface = FontManager.get(context, config.fontId, bold = false)
-            textSize = (11f * dp * config.textScale).coerceAtLeast(8.5f * dp)
-        }
+        canvas.drawOval(oval, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; color = CanvasSurfaceRenderer.withAlpha(config.textColor, 38) })
+        canvas.drawArc(oval, -90f, (stats.batteryPercent / 100f) * 360f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND
+            color = if (stats.batteryPercent <= 15 && !stats.isCharging) 0xFFEF5350.toInt() else config.accentColor
+        })
+        val pctP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.CENTER; textSize = (r * 0.58f * config.textScale).coerceAtLeast(12f * dp) }
+        val fm = pctP.fontMetrics
+        canvas.drawText("${stats.batteryPercent}%", cx, cy - (fm.ascent + fm.descent) * 0.5f, pctP)
+        val subP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = FontManager.get(context, config.fontId, bold = false); textSize = (11f * dp * config.textScale).coerceAtLeast(8.5f * dp) }
         if (isWide) {
             val sx = cx + r + 16f * dp
-            val statusLabel = if (stats.isCharging) "⚡ Charging" else "Battery"
-            canvas.drawText(statusLabel, sx, inner.centerY() - 10f * dp, Paint(subPaint).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true) })
-            canvas.drawText(String.format(Locale.US, "%.1f°C", stats.temperatureC), sx, inner.centerY() + 8f * dp, subPaint)
-            if (config.showRamInBattery) {
-                canvas.drawText("RAM ${stats.ramUsedPercent}%", sx, inner.centerY() + 25f * dp, subPaint)
-            }
+            canvas.drawText(if (stats.isCharging) "⚡ Charging" else "Battery", sx, inner.centerY() - 10f * dp, Paint(subP).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true) })
+            canvas.drawText(String.format(Locale.US, "%.1f°C", stats.temperatureC), sx, inner.centerY() + 8f * dp, subP)
+            if (config.showRamInBattery) canvas.drawText("RAM ${stats.ramUsedPercent}%", sx, inner.centerY() + 25f * dp, subP)
         } else if (config.showRamInBattery) {
-            subPaint.textAlign = Paint.Align.CENTER
-            val label = if (stats.isCharging) "⚡ Charging · RAM ${stats.ramUsedPercent}%" else String.format(Locale.US, "%.0f°C · RAM %d%%", stats.temperatureC, stats.ramUsedPercent)
-            canvas.drawText(label, inner.centerX(), inner.bottom - 2f * dp, subPaint)
+            subP.textAlign = Paint.Align.CENTER
+            canvas.drawText(if (stats.isCharging) "⚡ Charging · RAM ${stats.ramUsedPercent}%" else String.format(Locale.US, "%.0f°C · RAM %d%%", stats.temperatureC, stats.ramUsedPercent), inner.centerX(), inner.bottom - 2f * dp, subP)
         }
     }
 
-    private fun drawQuickDockPreview(
-        context: Context,
-        canvas: Canvas,
-        inner: RectF,
-        @Suppress("UNUSED_PARAMETER") dp: Float,
-        config: WidgetConfig
-    ) {
+    private fun drawStorageInfo(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, info: StorageStatsRepository.StorageInfo) {
+        val hP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = 11f * dp * config.textScale }
+        val bigP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = min(inner.height() * 0.30f, 24f * dp) * config.textScale }
+        val subP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = FontManager.get(context, config.fontId, bold = false); textSize = 10.5f * dp * config.textScale }
+        canvas.drawText("STORAGE & SYSTEM", inner.left, inner.top + hP.textSize, hP)
+        canvas.drawText(String.format(Locale.US, "%.0f / %.0f GB", info.usedGb, info.totalGb), inner.left, inner.centerY() + bigP.textSize * 0.25f, bigP)
+        val barY = inner.bottom - 22f * dp
+        canvas.drawRoundRect(inner.left, barY, inner.right, barY + 6f * dp, 3f * dp, 3f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.textColor, 38) })
+        canvas.drawRoundRect(inner.left, barY, inner.left + inner.width() * (info.usedPercent / 100f), barY + 6f * dp, 3f * dp, 3f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor })
+        canvas.drawText("RAM ${info.ramUsedPercent}% · Uptime ${info.uptimeLabel}", inner.left, inner.bottom - 2f * dp, subP)
+    }
+
+    private fun drawQuickDockPreview(context: Context, canvas: Canvas, inner: RectF, config: WidgetConfig) {
         val count = config.dockPackages.size.coerceIn(4, 6)
         val slotW = inner.width() / count
-        val circleR = min(slotW * 0.34f, inner.height() * 0.38f)
-        val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = CanvasSurfaceRenderer.withAlpha(config.accentColor, 48)
-        }
-        val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.textColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textAlign = Paint.Align.CENTER
-            textSize = circleR * 0.72f
-        }
+        val r = min(slotW * 0.34f, inner.height() * 0.38f)
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.accentColor, 48) }
+        val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.CENTER; textSize = r * 0.72f }
         val labels = listOf("M", "C", "B", "N", "P", "S")
         for (i in 0 until count) {
-            val cx = inner.left + slotW * i + slotW * 0.5f
-            val cy = inner.centerY()
-            canvas.drawCircle(cx, cy, circleR, circlePaint)
-            val fm = txtPaint.fontMetrics
-            canvas.drawText(labels[i % labels.size], cx, cy - (fm.ascent + fm.descent) * 0.5f, txtPaint)
+            val cx = inner.left + slotW * i + slotW * 0.5f; val cy = inner.centerY()
+            canvas.drawCircle(cx, cy, r, bg)
+            val fm = txt.fontMetrics
+            canvas.drawText(labels[i % labels.size], cx, cy - (fm.ascent + fm.descent) * 0.5f, txt)
         }
     }
 
-    private fun drawNoteQuote(
-        context: Context,
-        canvas: Canvas,
-        inner: RectF,
-        dp: Float,
-        config: WidgetConfig
-    ) {
-        val (body, meta) = if (config.noteMode == "note") {
-            config.noteText.ifBlank { "Tap to write a note…" } to "PINNED NOTE"
-        } else {
-            val (q, author) = QuoteCatalog.quoteForToday()
-            "“$q”" to author.uppercase(Locale.getDefault())
+    private fun drawQuickContact(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
+        val r = min(inner.height() * 0.28f, 20f * dp)
+        val cx = inner.left + r; val cy = inner.centerY()
+        canvas.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor })
+        val initP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (Color.luminance(config.accentColor) > 0.55f) Color.BLACK else Color.WHITE
+            typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.CENTER; textSize = r * 0.9f
         }
-
-        val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.accentColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textSize = (10.5f * dp * config.textScale).coerceAtLeast(8f * dp)
-        }
-        val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.textColor
-            typeface = FontManager.get(context, config.fontId, bold = false)
-            textSize = (min(inner.height() * 0.19f, 16f * dp) * config.textScale).coerceAtLeast(10f * dp)
-        }
-
-        val layoutAlign = when (config.alignment) {
-            "center" -> Layout.Alignment.ALIGN_CENTER
-            "right" -> Layout.Alignment.ALIGN_OPPOSITE
-            else -> Layout.Alignment.ALIGN_NORMAL
-        }
-        val w = inner.width().toInt().coerceAtLeast(40)
-        val layout = StaticLayout.Builder.obtain(body, 0, body.length, textPaint, w)
-            .setAlignment(layoutAlign)
-            .setMaxLines(4)
-            .setLineSpacing(2f * dp, 1.15f)
-            .build()
-
-        val totalH = layout.height + metaPaint.textSize * 1.9f
-        val topY = inner.centerY() - totalH * 0.5f
-
-        canvas.save()
-        canvas.translate(inner.left, topY)
-        layout.draw(canvas)
-        canvas.restore()
-
-        metaPaint.textAlign = alignFor(config)
-        canvas.drawText(meta, anchorX(inner, config), topY + layout.height + metaPaint.textSize * 1.7f, metaPaint)
+        val fm = initP.fontMetrics
+        val initial = config.contactLabel.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "C"
+        canvas.drawText(initial, cx, cy - (fm.ascent + fm.descent) * 0.5f, initP)
+        val tx = cx + r + 12f * dp
+        canvas.drawText(ellipsize(config.contactLabel, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 14f * dp }, inner.right - tx), tx, cy - 2f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = 14f * dp * config.textScale })
+        canvas.drawText(if (config.contactNumber.isBlank()) "Tap to set number" else config.contactNumber, tx, cy + 14f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = FontManager.get(context, config.fontId, bold = false); textSize = 11f * dp * config.textScale })
     }
 
-    private fun drawHabit(
-        context: Context,
-        canvas: Canvas,
-        inner: RectF,
-        dp: Float,
-        config: WidgetConfig,
-        state: HabitState
-    ) {
-        val todayEpoch = LocalDate.now().toEpochDay()
-        val doneToday = state.lastCompletedEpochDay == todayEpoch
+    private fun drawNoteQuote(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
+        val (body, meta) = if (config.noteMode == "note") config.noteText.ifBlank { "Tap to write a note…" } to "PINNED NOTE"
+        else QuoteCatalog.quoteForToday().let { "“${it.first}”" to it.second.uppercase(Locale.getDefault()) }
+        val metaP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = (10.5f * dp * config.textScale).coerceAtLeast(8f * dp) }
+        val txtP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = false); textSize = (min(inner.height() * 0.19f, 16f * dp) * config.textScale).coerceAtLeast(10f * dp) }
+        val align = when (config.alignment) { "center" -> Layout.Alignment.ALIGN_CENTER; "right" -> Layout.Alignment.ALIGN_OPPOSITE; else -> Layout.Alignment.ALIGN_NORMAL }
+        val layout = StaticLayout.Builder.obtain(body, 0, body.length, txtP, inner.width().toInt().coerceAtLeast(40)).setAlignment(align).setMaxLines(4).setLineSpacing(2f * dp, 1.15f).build()
+        val topY = inner.centerY() - (layout.height + metaP.textSize * 1.9f) * 0.5f
+        canvas.save(); canvas.translate(inner.left, topY); layout.draw(canvas); canvas.restore()
+        metaP.textAlign = alignFor(config)
+        canvas.drawText(meta, anchorX(inner, config), topY + layout.height + metaP.textSize * 1.7f, metaP)
+    }
 
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.textColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textSize = (min(inner.height() * 0.18f, 16f * dp) * config.textScale).coerceAtLeast(10f * dp)
-        }
-        val streakPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.accentColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textSize = (min(inner.height() * 0.30f, 26f * dp) * config.textScale).coerceAtLeast(14f * dp)
-        }
-        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.secondaryTextColor
-            typeface = FontManager.get(context, config.fontId, bold = false)
-            textSize = (10.5f * dp * config.textScale).coerceAtLeast(8f * dp)
-        }
-
-        // Check badge on top-right
+    private fun drawHabit(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, state: HabitState) {
+        val doneToday = state.lastCompletedEpochDay == LocalDate.now().toEpochDay()
+        val titleP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = (min(inner.height() * 0.18f, 16f * dp) * config.textScale).coerceAtLeast(10f * dp) }
+        val streakP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = (min(inner.height() * 0.30f, 25f * dp) * config.textScale).coerceAtLeast(14f * dp) }
+        val subP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = FontManager.get(context, config.fontId, bold = false); textSize = (10.5f * dp * config.textScale).coerceAtLeast(8f * dp) }
         val badgeR = min(inner.height() * 0.18f, 15f * dp)
-        val bx = inner.right - badgeR
-        val by = inner.top + badgeR
-        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (doneToday) config.accentColor else CanvasSurfaceRenderer.withAlpha(config.textColor, 34)
-        }
-        canvas.drawCircle(bx, by, badgeR, badgePaint)
-        val checkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (doneToday && Color.luminance(config.accentColor) > 0.55f) Color.BLACK else Color.WHITE
-            typeface = Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-            textSize = badgeR * 1.1f
-        }
-        val cfm = checkPaint.fontMetrics
-        canvas.drawText(if (doneToday) "✓" else "+", bx, by - (cfm.ascent + cfm.descent) * 0.5f, checkPaint)
-
-        canvas.drawText(ellipsize(config.habitTitle, titlePaint, inner.width() - badgeR * 2.6f), inner.left, inner.top + titlePaint.textSize, titlePaint)
-        canvas.drawText("${state.streak} day streak", inner.left, inner.centerY() + streakPaint.textSize * 0.25f, streakPaint)
-        canvas.drawText(if (doneToday) "Completed today" else "Tap to check in", inner.left, inner.centerY() + streakPaint.textSize * 0.25f + subPaint.textSize * 1.4f, subPaint)
-
-        // 7-day dot matrix
-        val dotR = min(inner.width() / 24f, 6f * dp)
-        val dotGap = dotR * 2.8f
-        val dy = inner.bottom - dotR - 2f * dp
+        val bx = inner.right - badgeR; val by = inner.top + badgeR
+        canvas.drawCircle(bx, by, badgeR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (doneToday) config.accentColor else CanvasSurfaceRenderer.withAlpha(config.textColor, 34) })
+        val cP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (doneToday && Color.luminance(config.accentColor) > 0.55f) Color.BLACK else Color.WHITE; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER; textSize = badgeR * 1.1f }
+        val fm = cP.fontMetrics
+        canvas.drawText(if (doneToday) "✓" else "+", bx, by - (fm.ascent + fm.descent) * 0.5f, cP)
+        canvas.drawText(ellipsize(config.habitTitle, titleP, inner.width() - badgeR * 2.6f), inner.left, inner.top + titleP.textSize, titleP)
+        canvas.drawText("${state.streak} day streak", inner.left, inner.centerY() + streakP.textSize * 0.25f, streakP)
+        canvas.drawText(if (doneToday) "Completed today" else "Tap to check in", inner.left, inner.centerY() + streakP.textSize * 0.25f + subP.textSize * 1.4f, subP)
+        val dotR = min(inner.width() / 24f, 6f * dp); val dy = inner.bottom - dotR - 2f * dp
         for (i in 6 downTo 0) {
-            val idx = 6 - i
-            val dx = inner.left + dotR + idx * dotGap
             val filled = (state.completedDaysMask and (1 shl i)) != 0
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (filled) config.accentColor else CanvasSurfaceRenderer.withAlpha(config.textColor, 42)
+            canvas.drawCircle(inner.left + dotR + (6 - i) * dotR * 2.8f, dy, dotR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (filled) config.accentColor else CanvasSurfaceRenderer.withAlpha(config.textColor, 42) })
+        }
+    }
+
+    private fun drawPomodoro(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, state: PomodoroState) {
+        val rem = state.liveRemainingSeconds()
+        val timeStr = String.format(Locale.US, "%02d:%02d", rem / 60, rem % 60)
+        val label = if (state.isBreak) "BREAK" else "FOCUS"
+        val status = when {
+            rem <= 0 -> "Done · Tap to switch"
+            state.isRunning -> "Running · Tap to pause"
+            else -> "Paused · Tap to start"
+        }
+        canvas.drawText(label, inner.left, inner.top + 12f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = 11f * dp * config.textScale })
+        canvas.drawText(timeStr, inner.left, inner.centerY() + 14f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = min(inner.height() * 0.44f, 36f * dp) * config.textScale })
+        canvas.drawText(status, inner.left, inner.bottom - 3f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = FontManager.get(context, config.fontId, bold = false); textSize = 10.5f * dp * config.textScale })
+    }
+
+    private fun drawChecklist(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
+        val items = config.checklistItems.ifEmpty { listOf("Plan priorities", "Deep work", "Walk") }.take(4)
+        val headP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = 10.5f * dp * config.textScale }
+        canvas.drawText("TODAY'S TASKS  ·  TAP TO CHECK", inner.left, inner.top + headP.textSize, headP)
+        val top = inner.top + headP.textSize * 2.1f
+        val rowH = (inner.bottom - top) / items.size
+        items.forEachIndexed { idx, label ->
+            val done = (config.checklistDoneMask and (1 shl idx)) != 0
+            val cy = top + idx * rowH + rowH * 0.5f
+            val r = 6f * dp
+            val box = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = if (done) Paint.Style.FILL else Paint.Style.STROKE
+                strokeWidth = 1.6f * dp
+                color = if (done) config.accentColor else CanvasSurfaceRenderer.withAlpha(config.textColor, 140)
             }
-            canvas.drawCircle(dx, dy, dotR, p)
+            canvas.drawCircle(inner.left + r, cy, r, box)
+            val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (done) config.secondaryTextColor else config.textColor
+                typeface = FontManager.get(context, config.fontId, bold = !done)
+                textSize = (min(rowH * 0.48f, 13f * dp) * config.textScale).coerceAtLeast(10f * dp)
+                isStrikeThruText = done
+            }
+            val fm = txtP.fontMetrics
+            canvas.drawText(ellipsize(label, txtP, inner.width() - r * 3.2f), inner.left + r * 3f, cy - (fm.ascent + fm.descent) * 0.5f, txtP)
         }
     }
 
-    private fun drawCountdown(
-        context: Context,
-        canvas: Canvas,
-        inner: RectF,
-        dp: Float,
-        config: WidgetConfig
-    ) {
-        val targetMillis = if (config.countdownEpochMillis > 0L) {
-            config.countdownEpochMillis
-        } else {
-            Calendar.getInstance().apply {
-                set(get(Calendar.YEAR) + 1, Calendar.JANUARY, 1, 0, 0, 0)
-            }.timeInMillis
-        }
-        val diffMs = targetMillis - System.currentTimeMillis()
-        val daysLeft = (diffMs / 86_400_000L).toInt()
-        val displayValue = when {
-            daysLeft > 0 -> daysLeft.toString()
-            daysLeft == 0 -> "0"
-            else -> "Done"
-        }
-        val unitLabel = when {
-            daysLeft == 1 -> "day left"
-            daysLeft > 1 -> "days left"
-            daysLeft == 0 -> "today!"
-            else -> "completed"
-        }
-
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.secondaryTextColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textSize = (11.5f * dp * config.textScale).coerceAtLeast(8.5f * dp)
-        }
-        val bigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.textColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textSize = (min(inner.height() * 0.44f, 40f * dp) * config.textScale).coerceAtLeast(18f * dp)
-        }
-        val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.accentColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textSize = (12f * dp * config.textScale).coerceAtLeast(9f * dp)
-        }
-
-        canvas.drawText(ellipsize(config.countdownTitle.uppercase(Locale.getDefault()), titlePaint, inner.width()), inner.left, inner.top + titlePaint.textSize, titlePaint)
-        canvas.drawText(displayValue, inner.left, inner.centerY() + bigPaint.textSize * 0.34f, bigPaint)
-        canvas.drawText(unitLabel, inner.left, inner.bottom - 12f * dp, unitPaint)
-
-        // Subtle progress track
-        val trackY = inner.bottom - 3f * dp
-        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.textColor, 38) }
-        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor }
-        canvas.drawRoundRect(inner.left, trackY - 2f * dp, inner.right, trackY + 2f * dp, 2f * dp, 2f * dp, trackPaint)
+    private fun drawCountdown(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
+        val targetMillis = if (config.countdownEpochMillis > 0L) config.countdownEpochMillis
+        else Calendar.getInstance().apply { set(get(Calendar.YEAR) + 1, Calendar.JANUARY, 1, 0, 0, 0) }.timeInMillis
+        val daysLeft = ((targetMillis - System.currentTimeMillis()) / 86_400_000L).toInt()
+        val display = if (daysLeft >= 0) daysLeft.toString() else "Done"
+        val unit = when { daysLeft == 1 -> "day left"; daysLeft > 1 -> "days left"; daysLeft == 0 -> "today!"; else -> "completed" }
+        canvas.drawText(ellipsize(config.countdownTitle.uppercase(Locale.getDefault()), Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11.5f * dp }, inner.width()), inner.left, inner.top + 12f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = 11.5f * dp * config.textScale })
+        canvas.drawText(display, inner.left, inner.centerY() + 14f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = min(inner.height() * 0.44f, 40f * dp) * config.textScale })
+        canvas.drawText(unit, inner.left, inner.bottom - 12f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = 12f * dp * config.textScale })
+        val ty = inner.bottom - 3f * dp
+        canvas.drawRoundRect(inner.left, ty - 2f * dp, inner.right, ty + 2f * dp, 2f * dp, 2f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.textColor, 38) })
         val frac = (1f - (daysLeft.coerceIn(0, 365) / 365f)).coerceIn(0.06f, 1f)
-        canvas.drawRoundRect(inner.left, trackY - 2f * dp, inner.left + inner.width() * frac, trackY + 2f * dp, 2f * dp, 2f * dp, fillPaint)
+        canvas.drawRoundRect(inner.left, ty - 2f * dp, inner.left + inner.width() * frac, ty + 2f * dp, 2f * dp, 2f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor })
     }
 
-    private fun drawMedia(
-        context: Context,
-        canvas: Canvas,
-        inner: RectF,
-        dp: Float,
-        config: WidgetConfig,
-        snapshot: MediaListenerService.MediaSnapshot,
-        isPreview: Boolean
-    ) {
+    private fun drawYearProgress(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
+        val cal = Calendar.getInstance()
+        val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
+        val totalDays = cal.getActualMaximum(Calendar.DAY_OF_YEAR)
+        val yearPct = (dayOfYear * 100f / totalDays).toInt()
+        val monthPct = (cal.get(Calendar.DAY_OF_MONTH) * 100f / cal.getActualMaximum(Calendar.DAY_OF_MONTH)).toInt()
+        val dayPct = ((cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)) * 100f / 1440f).toInt()
+
+        if (config.styleVariant == "trio") {
+            val rows = listOf("Year" to yearPct, "Month" to monthPct, "Day" to dayPct)
+            val rowH = inner.height() / rows.size
+            val lblP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = 11f * dp * config.textScale }
+            val pctP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.RIGHT; textSize = 11f * dp * config.textScale }
+            rows.forEachIndexed { idx, (name, pct) ->
+                val y = inner.top + idx * rowH + 12f * dp
+                canvas.drawText(name, inner.left, y, lblP)
+                canvas.drawText("$pct%", inner.right, y, pctP)
+                val barY = y + 6f * dp
+                canvas.drawRoundRect(inner.left, barY, inner.right, barY + 5f * dp, 2.5f * dp, 2.5f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.textColor, 36) })
+                canvas.drawRoundRect(inner.left, barY, inner.left + inner.width() * (pct / 100f), barY + 5f * dp, 2.5f * dp, 2.5f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor })
+            }
+        } else {
+            val headP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = 12f * dp * config.textScale }
+            val pctP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.RIGHT; textSize = 12f * dp * config.textScale }
+            canvas.drawText("${cal.get(Calendar.YEAR)} Progress", inner.left, inner.top + headP.textSize, headP)
+            canvas.drawText("$yearPct%", inner.right, inner.top + headP.textSize, pctP)
+            val cols = 26; val rows = 14
+            val gridTop = inner.top + headP.textSize + 8f * dp
+            val cellW = inner.width() / cols; val cellH = (inner.bottom - gridTop) / rows
+            val dotR = min(cellW, cellH) * 0.30f
+            val activeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor }
+            val emptyP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.textColor, 38) }
+            for (d in 0 until totalDays) {
+                val r = d / cols; val c = d % cols
+                if (r >= rows) break
+                canvas.drawCircle(inner.left + c * cellW + cellW * 0.5f, gridTop + r * cellH + cellH * 0.5f, dotR, if (d < dayOfYear) activeP else emptyP)
+            }
+        }
+    }
+
+    private fun drawHydration(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, state: HydrationState) {
+        val today = LocalDate.now().toEpochDay()
+        val cups = if (state.epochDay == today) state.cupsToday else 0
+        val goal = config.hydrationGoal.coerceAtLeast(1)
+        val frac = (cups.toFloat() / goal).coerceIn(0f, 1f)
+        val r = min(inner.width(), inner.height()) * 0.34f
+        val cx = inner.centerX(); val cy = inner.centerY() - 8f * dp
+        val oval = RectF(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawOval(oval, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5f * dp; color = CanvasSurfaceRenderer.withAlpha(config.textColor, 36) })
+        canvas.drawArc(oval, -90f, frac * 360f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5f * dp; strokeCap = Paint.Cap.ROUND; color = config.accentColor })
+        val cntP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textAlign = Paint.Align.CENTER; textSize = r * 0.62f * config.textScale }
+        val fm = cntP.fontMetrics
+        canvas.drawText("$cups/$goal", cx, cy - (fm.ascent + fm.descent) * 0.5f, cntP)
+        canvas.drawText("Tap +1 glass", cx, inner.bottom - 2f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; textAlign = Paint.Align.CENTER; textSize = 10f * dp * config.textScale })
+    }
+
+    private fun drawPhotoFrame(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, isPreview: Boolean) {
+        val isPolaroid = config.styleVariant == "polaroid"
+        val bottomPad = if (isPolaroid) 24f * dp else 0f
+        val imgRect = RectF(inner.left, inner.top, inner.right, inner.bottom - bottomPad)
+        val clip = Path().apply { addRoundRect(imgRect, 12f * dp, 12f * dp, Path.Direction.CW) }
+        val loaded: Bitmap? = if (config.photoUriString.isNotBlank()) {
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(config.photoUriString))?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        } else null
+        canvas.save()
+        canvas.clipPath(clip)
+        if (loaded != null) {
+            canvas.drawBitmap(loaded, null, imgRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        } else {
+            canvas.drawRect(imgRect, Paint().apply { color = CanvasSurfaceRenderer.withAlpha(config.accentColor, 48) })
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; textAlign = Paint.Align.CENTER; textSize = 12f * dp; typeface = FontManager.get(context, config.fontId, bold = true) }
+            canvas.drawText(if (isPreview) "Tap to pick photo" else "Open Loom to set photo", imgRect.centerX(), imgRect.centerY(), p)
+        }
+        canvas.restore()
+        if (isPolaroid) {
+            canvas.drawText(ellipsize(config.photoCaption, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f * dp }, inner.width()), inner.centerX(), inner.bottom - 4f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; textAlign = Paint.Align.CENTER; textSize = 11f * dp * config.textScale; typeface = FontManager.get(context, FontManager.EDITORIAL_SERIF, bold = false) })
+        }
+    }
+
+    private fun drawMoonPhase(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig) {
+        val info = MoonPhaseHelper.calculate()
+        val r = min(inner.height() * 0.36f, inner.width() * 0.24f)
+        val cx = inner.left + r + 4f * dp; val cy = inner.centerY()
+        canvas.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.textColor, 34) })
+        val litRect = RectF(cx - r, cy - r, cx + r, cy + r)
+        canvas.drawArc(litRect, if (info.phaseFraction <= 0.5) -90f else 90f, 180f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor })
+        val tx = cx + r + 14f * dp
+        canvas.drawText("MOON PHASE", tx, inner.centerY() - 16f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = 9.5f * dp })
+        canvas.drawText(info.phaseName, tx, inner.centerY() + 2f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = 13.5f * dp * config.textScale })
+        canvas.drawText("${info.illuminationPercent}% illuminated", tx, inner.centerY() + 18f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; textSize = 10.5f * dp * config.textScale })
+    }
+
+    private fun drawMedia(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, snapshot: MediaListenerService.MediaSnapshot, isPreview: Boolean) {
         val artSize = min(inner.height() * 0.88f, inner.width() * 0.30f)
         val artRect = RectF(inner.left, inner.centerY() - artSize * 0.5f, inner.left + artSize, inner.centerY() + artSize * 0.5f)
-        val artBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = CanvasSurfaceRenderer.withAlpha(config.accentColor, 48)
-        }
-        canvas.drawRoundRect(artRect, 12f * dp, 12f * dp, artBg)
-
+        canvas.drawRoundRect(artRect, 12f * dp, 12f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CanvasSurfaceRenderer.withAlpha(config.accentColor, 48) })
         if (snapshot.albumArt != null) {
             canvas.drawBitmap(snapshot.albumArt, null, artRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         } else {
-            val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = config.accentColor
-                textAlign = Paint.Align.CENTER
-                textSize = artSize * 0.48f
-            }
-            val fm = notePaint.fontMetrics
-            canvas.drawText("♪", artRect.centerX(), artRect.centerY() - (fm.ascent + fm.descent) * 0.5f, notePaint)
+            val nP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; textAlign = Paint.Align.CENTER; textSize = artSize * 0.48f }
+            val fm = nP.fontMetrics
+            canvas.drawText("♪", artRect.centerX(), artRect.centerY() - (fm.ascent + fm.descent) * 0.5f, nP)
         }
-
         val textX = artRect.right + 12f * dp
+        val maxW = (inner.right - textX).coerceAtLeast(40f)
         val title = if (isPreview && snapshot.packageName == null) "Midnight Echo" else snapshot.title
         val artist = if (isPreview && snapshot.packageName == null) "Loom Radio" else snapshot.artist
-
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.textColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textSize = (min(inner.height() * 0.19f, 15.5f * dp) * config.textScale).coerceAtLeast(10f * dp)
-        }
-        val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.secondaryTextColor
-            typeface = FontManager.get(context, config.fontId, bold = false)
-            textSize = (min(inner.height() * 0.14f, 12.5f * dp) * config.textScale).coerceAtLeast(8.5f * dp)
-        }
-        val maxW = (inner.right - textX).coerceAtLeast(40f)
-        canvas.drawText(ellipsize(title, titlePaint, maxW), textX, inner.top + titlePaint.textSize * 1.4f, titlePaint)
-        canvas.drawText(ellipsize(artist, artistPaint, maxW), textX, inner.top + titlePaint.textSize * 1.4f + artistPaint.textSize * 1.4f, artistPaint)
-
+        canvas.drawText(ellipsize(title, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15f * dp }, maxW), textX, inner.top + 22f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = min(inner.height() * 0.19f, 15.5f * dp) * config.textScale })
+        canvas.drawText(ellipsize(artist, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f * dp }, maxW), textX, inner.top + 40f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = FontManager.get(context, config.fontId, bold = false); textSize = min(inner.height() * 0.14f, 12.5f * dp) * config.textScale })
         if (isPreview) {
-            val ctrlPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = config.textColor
-                textAlign = Paint.Align.CENTER
-                textSize = 15f * dp
-            }
-            val cy = inner.bottom - 14f * dp
-            val span = min(maxW, 120f * dp)
-            val start = textX + 16f * dp
-            canvas.drawText("⏮", start, cy, ctrlPaint)
-            canvas.drawText("⏸", start + span * 0.42f, cy, Paint(ctrlPaint).apply { color = config.accentColor })
-            canvas.drawText("⏭", start + span * 0.84f, cy, ctrlPaint)
+            val cP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; textAlign = Paint.Align.CENTER; textSize = 15f * dp }
+            val cy = inner.bottom - 14f * dp; val span = min(maxW, 120f * dp); val start = textX + 16f * dp
+            canvas.drawText("⏮", start, cy, cP)
+            canvas.drawText("⏸", start + span * 0.42f, cy, Paint(cP).apply { color = config.accentColor })
+            canvas.drawText("⏭", start + span * 0.84f, cy, cP)
         }
     }
 
-    private fun drawWeather(
-        context: Context,
-        canvas: Canvas,
-        inner: RectF,
-        dp: Float,
-        config: WidgetConfig,
-        snapshot: WeatherSnapshot?
-    ) {
+    private fun drawWeather(context: Context, canvas: Canvas, inner: RectF, dp: Float, config: WidgetConfig, snapshot: WeatherSnapshot?) {
         val tempStr = if (snapshot != null) WeatherRepository.formatTemp(snapshot.tempC, config.weatherUseCelsius) else "24°"
         val city = snapshot?.cityName ?: "Set city in Loom"
         val cond = snapshot?.let { WeatherRepository.conditionLabel(it.weatherCode) } ?: "Clear"
-        val hiLo = if (snapshot != null) {
-            "H:${WeatherRepository.formatTemp(snapshot.highC, config.weatherUseCelsius)}  L:${WeatherRepository.formatTemp(snapshot.lowC, config.weatherUseCelsius)}"
-        } else {
-            "H:27°  L:19°"
-        }
-
-        val tempPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.textColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textSize = (min(inner.height() * 0.44f, 40f * dp) * config.textScale).coerceAtLeast(18f * dp)
-        }
-        val condPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.accentColor
-            typeface = FontManager.get(context, config.fontId, bold = true)
-            textSize = (12.5f * dp * config.textScale).coerceAtLeast(9f * dp)
-        }
-        val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = config.secondaryTextColor
-            typeface = FontManager.get(context, config.fontId, bold = false)
-            textSize = (11f * dp * config.textScale).coerceAtLeast(8.5f * dp)
-        }
-
-        canvas.drawText(tempStr, inner.left, inner.top + tempPaint.textSize * 0.9f, tempPaint)
-        canvas.drawText(cond, inner.left, inner.top + tempPaint.textSize * 0.9f + condPaint.textSize * 1.45f, condPaint)
-        canvas.drawText(ellipsize(city, metaPaint, inner.width() * 0.56f), inner.left, inner.bottom - metaPaint.textSize * 1.4f, metaPaint)
-        canvas.drawText(hiLo, inner.left, inner.bottom - 1f * dp, metaPaint)
-
-        // Sunrise / Sunset arc on the right
+        val hiLo = if (snapshot != null) "H:${WeatherRepository.formatTemp(snapshot.highC, config.weatherUseCelsius)}  L:${WeatherRepository.formatTemp(snapshot.lowC, config.weatherUseCelsius)}" else "H:27°  L:19°"
+        val tempP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.textColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = (min(inner.height() * 0.44f, 40f * dp) * config.textScale).coerceAtLeast(18f * dp) }
+        val condP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor; typeface = FontManager.get(context, config.fontId, bold = true); textSize = (12.5f * dp * config.textScale).coerceAtLeast(9f * dp) }
+        val metaP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.secondaryTextColor; typeface = FontManager.get(context, config.fontId, bold = false); textSize = (11f * dp * config.textScale).coerceAtLeast(8.5f * dp) }
+        canvas.drawText(tempStr, inner.left, inner.top + tempP.textSize * 0.9f, tempP)
+        canvas.drawText(cond, inner.left, inner.top + tempP.textSize * 0.9f + condP.textSize * 1.45f, condP)
+        canvas.drawText(ellipsize(city, metaP, inner.width() * 0.56f), inner.left, inner.bottom - metaP.textSize * 1.4f, metaP)
+        canvas.drawText(hiLo, inner.left, inner.bottom - 1f * dp, metaP)
         if (config.weatherShowSunArc && inner.width() > 140f * dp) {
-            val arcW = min(inner.width() * 0.36f, 110f * dp)
-            val arcH = min(inner.height() * 0.52f, arcW * 0.55f)
-            val ax = inner.right - arcW
-            val ay = inner.centerY() - arcH * 0.3f
-            val arcRect = RectF(ax, ay, ax + arcW, ay + arcH * 1.9f)
-
-            val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 2.2f * dp
-                color = CanvasSurfaceRenderer.withAlpha(config.textColor, 45)
-            }
-            canvas.drawArc(arcRect, 180f, 180f, false, track)
-
+            val arcW = min(inner.width() * 0.36f, 110f * dp); val arcH = min(inner.height() * 0.52f, arcW * 0.55f)
+            val arcRect = RectF(inner.right - arcW, inner.centerY() - arcH * 0.3f, inner.right, inner.centerY() + arcH * 1.6f)
+            canvas.drawArc(arcRect, 180f, 180f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.2f * dp; color = CanvasSurfaceRenderer.withAlpha(config.textColor, 45) })
             val prog = computeSunProgress(snapshot)
-            val active = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 2.4f * dp
-                color = config.accentColor
-            }
-            canvas.drawArc(arcRect, 180f, 180f * prog, false, active)
-
+            canvas.drawArc(arcRect, 180f, 180f * prog, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.4f * dp; color = config.accentColor })
             val angle = Math.toRadians(180.0 + 180.0 * prog)
-            val sx = arcRect.centerX() + (cos(angle) * (arcRect.width() * 0.5f)).toFloat()
-            val sy = arcRect.centerY() + (sin(angle) * (arcRect.height() * 0.5f)).toFloat()
-            canvas.drawCircle(sx, sy, 4.5f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor })
+            canvas.drawCircle(arcRect.centerX() + (cos(angle) * arcRect.width() * 0.5f).toFloat(), arcRect.centerY() + (sin(angle) * arcRect.height() * 0.5f).toFloat(), 4.5f * dp, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = config.accentColor })
         }
     }
 
     private fun computeSunProgress(snapshot: WeatherSnapshot?): Float {
-        if (snapshot == null || snapshot.sunriseEpochMillis <= 0L || snapshot.sunsetEpochMillis <= snapshot.sunriseEpochMillis) {
-            return 0.62f
-        }
-        val now = System.currentTimeMillis()
-        val frac = (now - snapshot.sunriseEpochMillis).toFloat() /
-            (snapshot.sunsetEpochMillis - snapshot.sunriseEpochMillis).toFloat()
-        return frac.coerceIn(0f, 1f)
+        if (snapshot == null || snapshot.sunriseEpochMillis <= 0L || snapshot.sunsetEpochMillis <= snapshot.sunriseEpochMillis) return 0.62f
+        return ((System.currentTimeMillis() - snapshot.sunriseEpochMillis).toFloat() / (snapshot.sunsetEpochMillis - snapshot.sunriseEpochMillis).toFloat()).coerceIn(0f, 1f)
     }
 
     private fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
         if (paint.measureText(text) <= maxWidth) return text
         var end = text.length
-        while (end > 1 && paint.measureText(text.substring(0, end) + "…") > maxWidth) {
-            end--
-        }
+        while (end > 1 && paint.measureText(text.substring(0, end) + "…") > maxWidth) end--
         return text.substring(0, end.coerceAtLeast(1)) + "…"
     }
 }

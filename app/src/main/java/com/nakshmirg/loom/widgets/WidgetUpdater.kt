@@ -14,14 +14,24 @@ object WidgetUpdater {
     fun providerClassFor(type: WidgetType): Class<out BaseLoomWidgetProvider> = when (type) {
         WidgetType.DIGITAL_CLOCK -> DigitalClockWidgetProvider::class.java
         WidgetType.ANALOG_CLOCK -> AnalogClockWidgetProvider::class.java
+        WidgetType.WORLD_CLOCK -> WorldClockWidgetProvider::class.java
         WidgetType.CALENDAR_MONTH -> CalendarMonthWidgetProvider::class.java
         WidgetType.CALENDAR_AGENDA -> CalendarAgendaWidgetProvider::class.java
         WidgetType.SEARCH_BAR -> SearchBarWidgetProvider::class.java
+        WidgetType.AI_HUB -> AiHubWidgetProvider::class.java
         WidgetType.BATTERY -> BatteryWidgetProvider::class.java
+        WidgetType.STORAGE_INFO -> StorageInfoWidgetProvider::class.java
         WidgetType.QUICK_DOCK -> QuickDockWidgetProvider::class.java
-        WidgetType.NOTE_QUOTE -> NoteQuoteWidgetProvider::class.java
+        WidgetType.QUICK_CONTACT -> QuickContactWidgetProvider::class.java
         WidgetType.HABIT -> HabitWidgetProvider::class.java
+        WidgetType.POMODORO -> PomodoroWidgetProvider::class.java
+        WidgetType.CHECKLIST -> ChecklistWidgetProvider::class.java
         WidgetType.COUNTDOWN -> CountdownWidgetProvider::class.java
+        WidgetType.YEAR_PROGRESS -> YearProgressWidgetProvider::class.java
+        WidgetType.NOTE_QUOTE -> NoteQuoteWidgetProvider::class.java
+        WidgetType.HYDRATION -> HydrationWidgetProvider::class.java
+        WidgetType.PHOTO_FRAME -> PhotoFrameWidgetProvider::class.java
+        WidgetType.MOON_PHASE -> MoonPhaseWidgetProvider::class.java
         WidgetType.MEDIA -> MediaWidgetProvider::class.java
         WidgetType.WEATHER -> WeatherWidgetProvider::class.java
     }
