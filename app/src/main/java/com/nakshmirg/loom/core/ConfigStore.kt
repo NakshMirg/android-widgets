@@ -17,7 +17,6 @@ object ConfigStore {
     private const val KEY_HABIT_PREFIX = "habit_state_"
     private const val KEY_POMO_PREFIX = "pomo_state_"
     private const val KEY_HYDRATION_PREFIX = "hydration_state_"
-    private const val KEY_FEEDBACK_HISTORY = "feedback_history"
     private const val KEY_WEATHER_CACHE = "weather_cache"
     private const val KEY_WEATHER_CITY = "weather_city"
     private const val KEY_WEATHER_LAT = "weather_lat"
@@ -147,17 +146,6 @@ object ConfigStore {
 
     fun setHydrationState(context: Context, appWidgetId: Int, state: HydrationState) {
         prefs(context).edit().putString("$KEY_HYDRATION_PREFIX$appWidgetId", state.toJson().toString()).apply()
-    }
-
-    fun saveFeedbackNote(context: Context, summary: String) {
-        val prev = getFeedbackHistory(context)
-        val updated = (listOf(summary) + prev).take(10).joinToString("\n---\n")
-        prefs(context).edit().putString(KEY_FEEDBACK_HISTORY, updated).apply()
-    }
-
-    fun getFeedbackHistory(context: Context): List<String> {
-        val raw = prefs(context).getString(KEY_FEEDBACK_HISTORY, null) ?: return emptyList()
-        return raw.split("\n---\n").filter { it.isNotBlank() }
     }
 
     fun getCachedWeather(context: Context): WeatherSnapshot? {
