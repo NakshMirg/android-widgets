@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="loomBg" format="color" />
+    <attr name="loomSurface" format="color" />
+    <attr name="loomSurfaceElevated" format="color" />
+    <attr name="loomAccent" format="color" />
+    <attr name="loomTextPrimary" format="color" />
+    <attr name="loomTextSecondary" format="color" />
+    <attr name="loomOutline" format="color" />
+</resources>

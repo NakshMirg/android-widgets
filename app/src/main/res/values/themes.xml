@@ -1,12 +1,117 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Loom" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">@color/loom_accent</item>
+        <item name="loomBg">@color/loom_bg</item>
+        <item name="loomSurface">@color/loom_surface</item>
+        <item name="loomSurfaceElevated">@color/loom_surface_elevated</item>
+        <item name="loomAccent">@color/loom_accent</item>
+        <item name="loomTextPrimary">@color/loom_text_primary</item>
+        <item name="loomTextSecondary">@color/loom_text_secondary</item>
+        <item name="loomOutline">@color/loom_outline</item>
+        <item name="colorPrimary">?attr/loomAccent</item>
         <item name="colorOnPrimary">#0A1929</item>
-        <item name="colorSurface">@color/loom_surface</item>
-        <item name="colorOnSurface">@color/loom_text_primary</item>
-        <item name="android:windowBackground">@color/loom_bg</item>
-        <item name="android:statusBarColor">@color/loom_bg</item>
-        <item name="android:navigationBarColor">@color/loom_surface</item>
+        <item name="colorSurface">?attr/loomSurface</item>
+        <item name="colorOnSurface">?attr/loomTextPrimary</item>
+        <item name="android:windowBackground">?attr/loomBg</item>
+        <item name="android:statusBarColor">?attr/loomBg</item>
+        <item name="android:navigationBarColor">?attr/loomSurface</item>
+    </style>
+
+    <style name="Theme.Loom.Amoled" parent="Theme.Loom">
+        <item name="loomBg">#000000</item>
+        <item name="loomSurface">#0D0D0F</item>
+        <item name="loomSurfaceElevated">#17171C</item>
+        <item name="loomAccent">#8CF2B5</item>
+        <item name="loomTextPrimary">#FFFFFF</item>
+        <item name="loomTextSecondary">#959BA6</item>
+        <item name="loomOutline">#24262C</item>
+    </style>
+
+    <style name="Theme.Loom.ObsidianAmber" parent="Theme.Loom">
+        <item name="loomBg">#0E0D0C</item>
+        <item name="loomSurface">#1A1715</item>
+        <item name="loomSurfaceElevated">#26211D</item>
+        <item name="loomAccent">#F5B971</item>
+        <item name="loomTextPrimary">#F7F3EE</item>
+        <item name="loomTextSecondary">#ABA197</item>
+        <item name="loomOutline">#352E28</item>
+    </style>
+
+    <style name="Theme.Loom.ForestNight" parent="Theme.Loom">
+        <item name="loomBg">#0D1611</item>
+        <item name="loomSurface">#15231B</item>
+        <item name="loomSurfaceElevated">#1F3227</item>
+        <item name="loomAccent">#9CD19B</item>
+        <item name="loomTextPrimary">#F1F7F2</item>
+        <item name="loomTextSecondary">#99B3A1</item>
+        <item name="loomOutline">#293F33</item>
+    </style>
+
+    <style name="Theme.Loom.IndigoVelvet" parent="Theme.Loom">
+        <item name="loomBg">#0E1020</item>
+        <item name="loomSurface">#171B33</item>
+        <item name="loomSurfaceElevated">#222745</item>
+        <item name="loomAccent">#8FA8FF</item>
+        <item name="loomTextPrimary">#F4F6FF</item>
+        <item name="loomTextSecondary">#9AA5CC</item>
+        <item name="loomOutline">#2E345A</item>
+    </style>
+
+    <style name="Theme.Loom.OceanDeep" parent="Theme.Loom">
+        <item name="loomBg">#09151B</item>
+        <item name="loomSurface">#11242D</item>
+        <item name="loomSurfaceElevated">#193340</item>
+        <item name="loomAccent">#56CFE1</item>
+        <item name="loomTextPrimary">#EFF9FB</item>
+        <item name="loomTextSecondary">#92B7C2</item>
+        <item name="loomOutline">#223F4D</item>
+    </style>
+
+    <style name="Theme.Loom.RoseDusk" parent="Theme.Loom">
+        <item name="loomBg">#1A1018</item>
+        <item name="loomSurface">#271824</item>
+        <item name="loomSurfaceElevated">#362232</item>
+        <item name="loomAccent">#FF9671</item>
+        <item name="loomTextPrimary">#FFF4F6</item>
+        <item name="loomTextSecondary">#C7A5B4</item>
+        <item name="loomOutline">#452D40</item>
+    </style>
+
+    <style name="Theme.Loom.NordicDay" parent="Theme.Material3.Light.NoActionBar">
+        <item name="loomBg">#EEF3F7</item>
+        <item name="loomSurface">#FFFFFF</item>
+        <item name="loomSurfaceElevated">#E2EAF1</item>
+        <item name="loomAccent">#3E7B78</item>
+        <item name="loomTextPrimary">#18232E</item>
+        <item name="loomTextSecondary">#56697A</item>
+        <item name="loomOutline">#CFDAE4</item>
+        <item name="colorPrimary">?attr/loomAccent</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSurface">?attr/loomSurface</item>
+        <item name="colorOnSurface">?attr/loomTextPrimary</item>
+        <item name="android:windowBackground">?attr/loomBg</item>
+        <item name="android:statusBarColor">?attr/loomBg</item>
+        <item name="android:navigationBarColor">?attr/loomSurface</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.Loom.PaperWarm" parent="Theme.Loom.NordicDay">
+        <item name="loomBg">#F5F0E6</item>
+        <item name="loomSurface">#FCF9F3</item>
+        <item name="loomSurfaceElevated">#EBE3D5</item>
+        <item name="loomAccent">#B85C38</item>
+        <item name="loomTextPrimary">#1E1B18</item>
+        <item name="loomTextSecondary">#6D655B</item>
+        <item name="loomOutline">#DDD3C2</item>
+    </style>
+
+    <style name="Theme.Loom.LavenderDay" parent="Theme.Loom.NordicDay">
+        <item name="loomBg">#F2EEF9</item>
+        <item name="loomSurface">#FFFFFF</item>
+        <item name="loomSurfaceElevated">#E6DFF3</item>
+        <item name="loomAccent">#7B5AC9</item>
+        <item name="loomTextPrimary">#231C36</item>
+        <item name="loomTextSecondary">#6A5F84</item>
+        <item name="loomOutline">#D7CEEA</item>
     </style>
 </resources>

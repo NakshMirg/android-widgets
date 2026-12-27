@@ -71,6 +71,7 @@ class WidgetEditorActivity : AppCompatActivity() {
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.nakshmirg.loom.core.AppThemes.apply(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_widget_editor)
         setResult(RESULT_CANCELED)
@@ -315,18 +316,24 @@ class WidgetEditorActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun themeTextPrimary(): Int {
+        val tv = android.util.TypedValue()
+        theme.resolveAttribute(R.attr.loomTextPrimary, tv, true)
+        return tv.data
+    }
+
     private fun makeLabel(text: String): TextView = TextView(this).apply {
-        this.text = text; setTextColor(getColor(R.color.loom_text_primary)); textSize = 13f
+        this.text = text; setTextColor(themeTextPrimary()); textSize = 13f
         setPadding(0, 12, 0, 4)
     }
 
     private fun makeInput(hint: String, value: String): TextInputEditText = TextInputEditText(this).apply {
-        this.hint = hint; setText(value); setTextColor(getColor(R.color.loom_text_primary))
+        this.hint = hint; setText(value); setTextColor(themeTextPrimary())
     }
 
     private fun makeSwitch(label: String, checked: Boolean, onToggle: (Boolean) -> Unit): MaterialSwitch =
         MaterialSwitch(this).apply {
-            text = label; isChecked = checked; setTextColor(getColor(R.color.loom_text_primary))
+            text = label; isChecked = checked; setTextColor(themeTextPrimary())
             setOnCheckedChangeListener { _, isChecked -> onToggle(isChecked) }
         }
 

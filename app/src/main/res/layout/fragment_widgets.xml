@@ -12,7 +12,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Loom"
-        android:textColor="@color/loom_text_primary"
+        android:textColor="?attr/loomTextPrimary"
         android:textSize="28sp"
         android:textStyle="bold" />
 
@@ -22,7 +22,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:text="38 widget styles across 22 types. Tap to customize &amp; pin."
-        android:textColor="@color/loom_text_secondary"
+        android:textColor="?attr/loomTextSecondary"
         android:textSize="13sp" />
 
     <com.google.android.material.textfield.TextInputEditText
@@ -30,13 +30,13 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:background="@color/loom_surface"
+        android:background="?attr/loomSurface"
         android:hint="Search clocks, AI, calendar, progress…"
         android:inputType="text"
         android:maxLines="1"
         android:padding="12dp"
-        android:textColor="@color/loom_text_primary"
-        android:textColorHint="@color/loom_text_secondary"
+        android:textColor="?attr/loomTextPrimary"
+        android:textColorHint="?attr/loomTextSecondary"
         android:textSize="14sp" />
 
     <HorizontalScrollView

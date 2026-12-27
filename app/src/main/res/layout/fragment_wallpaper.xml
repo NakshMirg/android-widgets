@@ -14,7 +14,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Wallpapers"
-            android:textColor="@color/loom_text_primary"
+            android:textColor="?attr/loomTextPrimary"
             android:textSize="26sp"
             android:textStyle="bold" />
 
@@ -23,16 +23,16 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="Procedural on-device wallpapers sized cleanly for portrait &amp; landscape."
-            android:textColor="@color/loom_text_secondary"
+            android:textColor="?attr/loomTextSecondary"
             android:textSize="13sp" />
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="280dp"
             android:layout_marginTop="14dp"
-            app:cardBackgroundColor="@color/loom_surface"
+            app:cardBackgroundColor="?attr/loomSurface"
             app:cardCornerRadius="20dp"
-            app:strokeColor="@color/loom_outline"
+            app:strokeColor="?attr/loomOutline"
             app:strokeWidth="1dp">
 
             <ImageView
@@ -96,7 +96,7 @@
             android:layout_marginTop="8dp"
             android:checked="true"
             android:text="Subtle film grain"
-            android:textColor="@color/loom_text_primary" />
+            android:textColor="?attr/loomTextPrimary" />
 
         <LinearLayout
             android:layout_width="match_parent"

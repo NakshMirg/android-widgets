@@ -14,6 +14,7 @@ import com.nakshmirg.loom.data.WeatherJobService
 class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.nakshmirg.loom.core.AppThemes.apply(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 

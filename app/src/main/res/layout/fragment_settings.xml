@@ -13,7 +13,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Settings"
-            android:textColor="@color/loom_text_primary"
+            android:textColor="?attr/loomTextPrimary"
             android:textSize="26sp"
             android:textStyle="bold" />
 
@@ -22,7 +22,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="Permissions (Optional)"
-            android:textColor="@color/loom_accent"
+            android:textColor="?attr/loomAccent"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -47,7 +47,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="Weather Location (Open-Meteo)"
-            android:textColor="@color/loom_accent"
+            android:textColor="?attr/loomAccent"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -57,7 +57,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:text="City: Not set"
-            android:textColor="@color/loom_text_secondary"
+            android:textColor="?attr/loomTextSecondary"
             android:textSize="13sp" />
 
         <LinearLayout
@@ -73,8 +73,8 @@
                 android:layout_weight="1"
                 android:hint="Search city (e.g. Bengaluru, London)"
                 android:inputType="text"
-                android:textColor="@color/loom_text_primary"
-                android:textColorHint="@color/loom_text_secondary" />
+                android:textColor="?attr/loomTextPrimary"
+                android:textColorHint="?attr/loomTextSecondary" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_set_weather_city"
@@ -90,7 +90,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="Actions"
-            android:textColor="@color/loom_accent"
+            android:textColor="?attr/loomAccent"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -106,8 +106,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Loom v1.1.2 · 22 widget types, 38 styles &amp; 16 themes. Lightweight native Kotlin &amp; RemoteViews studio."
-            android:textColor="@color/loom_text_secondary"
+            android:text="Loom v1.2.0 · 22 widget types, 38 styles, 16 widget themes &amp; 10 app themes."
+            android:textColor="?attr/loomTextSecondary"
             android:textSize="12sp" />
     </LinearLayout>
 </ScrollView>

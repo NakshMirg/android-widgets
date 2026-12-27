@@ -24,6 +24,7 @@ object ConfigStore {
     private const val KEY_WEATHER_REFRESH_MIN = "weather_refresh_min"
     private const val KEY_WALLPAPER_STYLE = "wallpaper_style"
     private const val KEY_WALLPAPER_SEED = "wallpaper_seed"
+    private const val KEY_APP_THEME_ID = "app_theme_id"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -194,6 +195,13 @@ object ConfigStore {
 
     fun setWallpaperSeed(context: Context, seed: Long) {
         prefs(context).edit().putLong(KEY_WALLPAPER_SEED, seed).apply()
+    }
+
+    fun getAppThemeId(context: Context): String =
+        prefs(context).getString(KEY_APP_THEME_ID, "midnight_studio") ?: "midnight_studio"
+
+    fun setAppThemeId(context: Context, themeId: String) {
+        prefs(context).edit().putString(KEY_APP_THEME_ID, themeId).apply()
     }
 
     /**

@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/loom_bg"
+    android:background="?attr/loomBg"
     android:orientation="vertical">
 
     <LinearLayout
@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Customize Widget"
-            android:textColor="@color/loom_text_primary"
+            android:textColor="?attr/loomTextPrimary"
             android:textSize="20sp"
             android:textStyle="bold" />
 
@@ -35,9 +35,9 @@
         android:layout_height="200dp"
         android:layout_marginStart="14dp"
         android:layout_marginEnd="14dp"
-        app:cardBackgroundColor="#1B2230"
+        app:cardBackgroundColor="?attr/loomSurfaceElevated"
         app:cardCornerRadius="20dp"
-        app:strokeColor="@color/loom_outline"
+        app:strokeColor="?attr/loomOutline"
         app:strokeWidth="1dp">
 
         <ImageView
@@ -100,7 +100,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Transparency (Opacity)"
-                android:textColor="@color/loom_text_primary"
+                android:textColor="?attr/loomTextPrimary"
                 android:textSize="13sp" />
             <com.google.android.material.slider.Slider
                 android:id="@+id/slider_alpha"
@@ -113,7 +113,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Corner Radius"
-                android:textColor="@color/loom_text_primary"
+                android:textColor="?attr/loomTextPrimary"
                 android:textSize="13sp" />
             <com.google.android.material.slider.Slider
                 android:id="@+id/slider_radius"
@@ -126,7 +126,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Border Width"
-                android:textColor="@color/loom_text_primary"
+                android:textColor="?attr/loomTextPrimary"
                 android:textSize="13sp" />
             <com.google.android.material.slider.Slider
                 android:id="@+id/slider_border"
@@ -139,7 +139,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Text Scale"
-                android:textColor="@color/loom_text_primary"
+                android:textColor="?attr/loomTextPrimary"
                 android:textSize="13sp" />
             <com.google.android.material.slider.Slider
                 android:id="@+id/slider_text_scale"
@@ -153,7 +153,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="Background Color"
-                android:textColor="@color/loom_text_primary"
+                android:textColor="?attr/loomTextPrimary"
                 android:textSize="13sp" />
             <LinearLayout
                 android:id="@+id/row_bg_colors"
@@ -167,7 +167,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:text="Accent Color"
-                android:textColor="@color/loom_text_primary"
+                android:textColor="?attr/loomTextPrimary"
                 android:textSize="13sp" />
             <LinearLayout
                 android:id="@+id/row_accent_colors"
@@ -181,7 +181,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:text="Font Family"
-                android:textColor="@color/loom_text_primary"
+                android:textColor="?attr/loomTextPrimary"
                 android:textSize="13sp" />
             <HorizontalScrollView
                 android:layout_width="match_parent"
@@ -202,21 +202,21 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="Frosted sheen highlight"
-                android:textColor="@color/loom_text_primary" />
+                android:textColor="?attr/loomTextPrimary" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switch_grain"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Subtle texture grain"
-                android:textColor="@color/loom_text_primary" />
+                android:textColor="?attr/loomTextPrimary" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switch_dynamic_colors"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Material You dynamic colors (Android 12+)"
-                android:textColor="@color/loom_text_primary" />
+                android:textColor="?attr/loomTextPrimary" />
 
             <LinearLayout
                 android:id="@+id/widget_specific_options"

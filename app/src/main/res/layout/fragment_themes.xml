@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -13,48 +14,108 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Themes"
-            android:textColor="@color/loom_text_primary"
+            android:textColor="?attr/loomTextPrimary"
             android:textSize="26sp"
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/themes_subtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Apply a cohesive look across every Loom widget or back up as JSON."
-            android:textColor="@color/loom_text_secondary"
+            android:text="Style your home screen widgets and the Loom app independently."
+            android:textColor="?attr/loomTextSecondary"
             android:textSize="13sp" />
 
-        <LinearLayout
+        <!-- Two separate halves: Widget Themes | App Themes -->
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/themes_tab_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:orientation="horizontal">
+            app:checkedButton="@id/btn_tab_widget_themes"
+            app:selectionRequired="true"
+            app:singleSelection="true">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_export_json"
+                android:id="@+id/btn_tab_widget_themes"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
                 android:layout_weight="1"
-                android:text="Export JSON" />
+                android:text="Widget Themes" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_import_json"
+                android:id="@+id/btn_tab_app_themes"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:text="Import JSON" />
+                android:text="App Themes" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <!-- Half 1: Widget Themes (with JSON export/import) -->
+        <LinearLayout
+            android:id="@+id/section_widget_themes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_export_json"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="Export JSON" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_import_json"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:text="Import JSON" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/themes_list_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical" />
         </LinearLayout>
 
+        <!-- Half 2: App Themes -->
         <LinearLayout
-            android:id="@+id/themes_list_container"
+            android:id="@+id/section_app_themes"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:orientation="vertical" />
+            android:layout_marginTop="12dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Customize Loom's background, surfaces, navigation &amp; accent colors."
+                android:textColor="?attr/loomTextSecondary"
+                android:textSize="12.5sp" />
+
+            <LinearLayout
+                android:id="@+id/app_themes_list_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

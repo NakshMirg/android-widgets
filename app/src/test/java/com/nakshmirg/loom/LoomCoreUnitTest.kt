@@ -90,6 +90,8 @@ class LoomCoreUnitTest {
     fun expandedCountsAndHelpersAreValid() {
         assertEquals(22, WidgetType.entries.size)
         assertEquals(16, ThemePresets.all.size)
+        assertEquals(10, com.nakshmirg.loom.core.AppThemes.all.size)
+        assertEquals("midnight_studio", com.nakshmirg.loom.core.AppThemes.byId("nonexistent").id)
         assertTrue(WidgetVariants.gallery.size >= 38)
         assertEquals("20°", WeatherRepository.formatTemp(20.0, useCelsius = true))
         assertEquals("68°", WeatherRepository.formatTemp(20.0, useCelsius = false))
